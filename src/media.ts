@@ -240,25 +240,35 @@ export class VideoStream {
   }
 
   private async step(t: number): Promise<Frame | null> {
+    if (this.disposed) return null
     const lt = this.localTime(t)
     if (!this.it || lt < this.last - 1e-4 || lt > this.last + 1.5) await this.restart(lt)
     this.last = lt
-    while (this.next && this.next.timestamp <= lt + 1e-4) {
+    // dispose() can land between awaits: stop stepping a stream that's been closed.
+    while (this.it && this.next && this.next.timestamp <= lt + 1e-4) {
+      const it = this.it
       this.cur = this.next
-      this.next = (await this.it!.next()).value ?? null
+      const r = await it.next()
+      if (this.it !== it) break
+      this.next = r.value ?? null
     }
     const f = this.cur ?? this.next
-    return f ? { source: f.canvas, width: f.canvas.width, height: f.canvas.height } : null
+    return f && !this.disposed ? { source: f.canvas, width: f.canvas.width, height: f.canvas.height } : null
   }
 
   private async restart(lt: number) {
     await this.it?.return()
-    this.it = this.sink.canvases(lt)
-    this.cur = (await this.it.next()).value ?? null
-    this.next = (await this.it.next()).value ?? null
+    if (this.disposed) return
+    const it = this.sink.canvases(lt)
+    this.it = it
+    this.cur = (await it.next()).value ?? null
+    this.next = this.it === it ? ((await it.next()).value ?? null) : null
   }
 
+  private disposed = false
+
   dispose() {
+    this.disposed = true
     const it = this.it
     this.it = null
     this.chain = this.chain.then(() => it?.return())

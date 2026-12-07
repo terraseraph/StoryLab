@@ -1,14 +1,17 @@
 // The project document: everything needed to redraw or re-export a story. Media bytes live separately (media.ts).
 import type { Node } from './split'
 
-export type Aspect = '9:16' | '4:5' | '1:1' | '16:9'
+export type Aspect = '9:16' | '4:5' | '3:4' | '1:1' | '4:3' | '16:9' | '21:9'
 
 /** Output size at full quality. 720p exports scale these by 2/3. */
 export const ASPECTS: Record<Aspect, [number, number]> = {
   '9:16': [1080, 1920],
   '4:5': [1080, 1350],
+  '3:4': [1080, 1440],
   '1:1': [1080, 1080],
+  '4:3': [1440, 1080],
   '16:9': [1920, 1080],
+  '21:9': [2240, 960],
 }
 
 export interface MediaItem {

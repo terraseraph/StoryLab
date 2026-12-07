@@ -742,7 +742,7 @@ export function App() {
         )}
         <AnimatePresence>
           {exporting && (
-            <ExportSheet key="export" project={project} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
+            <ExportSheet key="export" project={project} startTime={player.time} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
           )}
         </AnimatePresence>
         <Toast text={busy || toast} />

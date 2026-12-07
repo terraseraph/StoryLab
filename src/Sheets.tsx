@@ -2,7 +2,8 @@ import { CanvasSink } from 'mediabunny'
 import { hasSound } from './audio'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { canShareFiles, ExportCancelled, exportStory, outputSize, saveFile, shareFile, type ExportQuality } from './export'
+import { Compositor } from './compositor'
+import { canShareFiles, ExportCancelled, exportStill, exportStory, outputSize, saveFile, shareFile, type ExportQuality, type StillFormat } from './export'
 import { Icon } from './icons'
 import { layoutsFor } from './layouts'
 import { resource } from './media'
@@ -319,14 +320,48 @@ export function TextEditor({ layer, onChange, onDone }: { layer: TextLayer; onCh
 
 type ExportState = { kind: 'idle' } | { kind: 'running'; progress: number } | { kind: 'done'; file: File; url: string } | { kind: 'error'; message: string }
 
-export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd }: {
+/** The story at one moment, drawn small with the real renderer (for picking a photo's frame). */
+function StillPreview({ project, time, width }: { project: Project; time: number; width: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const comp = useRef<Compositor | null>(null)
+  const [W, H] = ASPECTS[project.aspect]
+  const w = width * 2
+  const h = Math.round((w * H) / W)
+  useEffect(() => () => comp.current?.dispose(), [])
+  useEffect(() => {
+    let alive = true
+    const c = ref.current!
+    comp.current ??= new Compositor()
+    const k = w / W
+    comp.current.sync(project, W, H, k)
+    comp.current.frames(project, time).then((frames) => {
+      if (!alive) return
+      const ctx = c.getContext('2d')!
+      ctx.setTransform(k, 0, 0, k, 0, 0)
+      drawStory(ctx, project, W, H, frames, time)
+    })
+    return () => {
+      alive = false
+    }
+  }, [project, time, W, H, w])
+  return <canvas ref={ref} width={w} height={h} style={{ width, height: h / 2 }} />
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`
+
+export function ExportSheet({ project, startTime, onClose, onLive, onChange, onBegin, onEnd }: {
   project: Project
+  /** Where the preview was, so a photo starts on the frame you were looking at. */
+  startTime: number
   onClose: () => void
   onLive: (p: Project) => void
   onChange: (p: Project) => void
   onBegin: () => void
   onEnd: () => void
 }) {
+  const [mode, setMode] = useState<'video' | 'photo'>('video')
+  const [format, setFormat] = useState<StillFormat>('jpeg')
+  const [stillAt, setStillAt] = useState(startTime)
   const [quality, setQuality] = useState<ExportQuality>('1080p')
   const [state, setState] = useState<ExportState>({ kind: 'idle' })
   const [note, setNote] = useState('')
@@ -336,16 +371,20 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => () => void (state.kind === 'done' && URL.revokeObjectURL(state.url)), [state])
 
+  const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
   const run = async () => {
     abort.current = new AbortController()
     started.current = performance.now()
     setState({ kind: 'running', progress: 0 })
     try {
-      const file = await exportStory(project, quality, (progress) => setState({ kind: 'running', progress }), abort.current.signal)
+      const file =
+        mode === 'photo'
+          ? await exportStill(project, quality, stillAt, format)
+          : await exportStory(project, quality, (progress) => setState({ kind: 'running', progress }), abort.current.signal)
       setState({ kind: 'done', file, url: URL.createObjectURL(file) })
       navigator.vibrate?.([10, 40, 18])
       const secs = ((performance.now() - started.current) / 1000).toFixed(1)
-      setNote(`${file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${(file.size / 1e6).toFixed(1)} MB`} · made in ${secs}s`)
+      setNote(`${size(file.size)} · made in ${secs}s`)
     } catch (err) {
       if (err instanceof ExportCancelled) setState({ kind: 'idle' })
       else setState({ kind: 'error', message: err instanceof Error ? err.message : String(err) })
@@ -354,10 +393,12 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
 
   const [w, h] = outputSize(project, quality)
   const running = state.kind === 'running'
+  const D = storyDuration(project)
+  const isPhoto = state.kind === 'done' ? state.file.type.startsWith('image/') : mode === 'photo'
   return (
     <motion.div className="export-screen" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.4 }}>
       <div className="export-head">
-        <motion.button whileTap={{ scale: 0.85 }} className="icon-btn" onClick={onClose} aria-label="Back">
+        <motion.button whileTap={{ scale: 0.85 }} className="icon-btn" onClick={() => (state.kind === 'done' ? setState({ kind: 'idle' }) : onClose())} aria-label="Back">
           {Icon.back}
         </motion.button>
         <span>Export</span>
@@ -365,18 +406,22 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
       </div>
       {state.kind === 'done' ? (
         <>
-          <motion.video
-            className="export-video"
-            src={state.url}
-            controls
-            playsInline
-            autoPlay
-            loop
-            muted
-            initial={{ scale: 0.85, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.45 }}
-          />
+          {isPhoto ? (
+            <motion.img className="export-video" src={state.url} alt="Your story as a photo" initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.45 }} />
+          ) : (
+            <motion.video
+              className="export-video"
+              src={state.url}
+              controls
+              playsInline
+              autoPlay
+              loop
+              muted
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.45 }}
+            />
+          )}
           <p className="hint center">{note}</p>
           <div className="export-actions">
             <motion.button
@@ -391,7 +436,7 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
               }}
             >
               {canShareFiles(state.file) ? Icon.share : Icon.download}
-              {canShareFiles(state.file) ? 'Share' : 'Save video'}
+              {canShareFiles(state.file) ? 'Share' : isPhoto ? 'Save photo' : 'Save video'}
             </motion.button>
             {canShareFiles(state.file) && (
               <motion.button
@@ -402,16 +447,24 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
                 whileTap={{ scale: 0.95 }}
                 onClick={() => saveFile(state.file)}
               >
-                {Icon.download} Save video
+                {Icon.download} {isPhoto ? 'Save photo' : 'Save video'}
               </motion.button>
             )}
           </div>
         </>
       ) : (
         <div className="export-body">
-          <div className="export-preview">
-            <StoryThumb project={project} width={150} layers />
+          <div className="chips center">
+            <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${mode === 'video' ? 'on' : ''}`} disabled={running} onClick={() => setMode('video')}>
+              {mode === 'video' && <motion.span layoutId="export-mode" className="chip-pill" transition={SPRING} />}
+              <span className="chip-text">{Icon.film} Video</span>
+            </motion.button>
+            <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${mode === 'photo' ? 'on' : ''}`} disabled={running} onClick={() => setMode('photo')}>
+              {mode === 'photo' && <motion.span layoutId="export-mode" className="chip-pill" transition={SPRING} />}
+              <span className="chip-text">{Icon.camera} Photo</span>
+            </motion.button>
           </div>
+          <div className="export-preview">{mode === 'photo' ? <StillPreview project={project} time={stillAt} width={150} /> : <StoryThumb project={project} width={150} layers />}</div>
           <p className="sub">Quality</p>
           <div className="chips">
             {(['1080p', '720p'] as ExportQuality[]).map((q) => (
@@ -420,13 +473,33 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
               </motion.button>
             ))}
           </div>
-          <p className="sub">Length</p>
-          <fieldset disabled={running} className="plain">
-            <LengthControl project={project} onLive={onLive} onChange={onChange} onBegin={onBegin} onEnd={onEnd} />
-          </fieldset>
+          {mode === 'video' ? (
+            <>
+              <p className="sub">Length</p>
+              <fieldset disabled={running} className="plain">
+                <LengthControl project={project} onLive={onLive} onChange={onChange} onBegin={onBegin} onEnd={onEnd} />
+              </fieldset>
+            </>
+          ) : (
+            <>
+              <p className="sub">Format</p>
+              <div className="chips">
+                {(['jpeg', 'png'] as StillFormat[]).map((f) => (
+                  <motion.button whileTap={{ scale: 0.92 }} key={f} className={`chip ${format === f ? 'on' : ''}`} onClick={() => setFormat(f)}>
+                    {f === 'jpeg' ? 'JPEG' : 'PNG'}
+                  </motion.button>
+                ))}
+              </div>
+              <p className="sub">Moment</p>
+              <label className="slider">
+                <span>Frame</span>
+                <input type="range" min={0} max={Math.max(0.01, D - 0.01)} step={0.01} value={Math.min(stillAt, D)} aria-label="Moment to save" onChange={(e) => setStillAt(Number(e.target.value))} />
+                <output>{clock(Math.min(stillAt, D))}</output>
+              </label>
+            </>
+          )}
           <p className="hint center">
-            {w}×{h} · 30 fps · {storyDuration(project).toFixed(1)}s · MP4
-            {hasSound(project) ? ' with sound' : ', silent'}
+            {w}×{h} · {mode === 'photo' ? (format === 'png' ? 'PNG' : 'JPEG') : `30 fps · ${D.toFixed(1)}s · MP4${hasSound(project) ? ' with sound' : ', silent'}`}
           </p>
           {running ? (
             <>
@@ -442,7 +515,7 @@ export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd
             <>
               {state.kind === 'error' && <p className="error">{state.message}</p>}
               <motion.button whileTap={{ scale: 0.95 }} className="big-btn primary" onClick={run}>
-                {Icon.film} Make video
+                {mode === 'photo' ? Icon.camera : Icon.film} {mode === 'photo' ? 'Make photo' : 'Make video'}
               </motion.button>
             </>
           )}

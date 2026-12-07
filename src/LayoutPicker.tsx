@@ -152,7 +152,7 @@ export function LayoutPicker({ project, onPick, onClose }: {
         </motion.h2>
         <span style={{ width: 44 }} />
       </div>
-      <div className="chips center">
+      <div className="chips center scroll-x aspect-row">
         {(Object.keys(ASPECTS) as Aspect[]).map((a) => (
           <motion.button whileTap={{ scale: 0.9 }} key={a} className={`chip seg ${aspect === a ? 'on' : ''}`} onClick={() => setAspect(a)}>
             {aspect === a && <motion.span layoutId="picker-aspect" className="chip-pill" transition={SPRING} />}

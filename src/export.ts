@@ -126,3 +126,24 @@ export function saveFile(file: File) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
+
+export type StillFormat = 'jpeg' | 'png'
+
+/** One moment of the story as a photo, at full output size (1080p) or 720p. */
+export async function exportStill(project: Project, quality: ExportQuality, time: number, format: StillFormat): Promise<File> {
+  const [W, H] = outputSize(project, quality)
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
+  const ctx = canvas.getContext('2d', { alpha: false })!
+  const comp = new Compositor()
+  try {
+    comp.sync(project, W, H, 1)
+    drawStory(ctx, project, W, H, await comp.frames(project, time), time)
+  } finally {
+    comp.dispose()
+  }
+  const type = format === 'png' ? 'image/png' : 'image/jpeg'
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, type, 0.92))
+  if (!blob) throw new Error("This browser couldn't make the image.")
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')
+  return new File([blob], `storylab-${stamp}.${format === 'png' ? 'png' : 'jpg'}`, { type })
+}
