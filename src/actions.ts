@@ -17,6 +17,13 @@ import {
 import { panelFractions } from './render'
 import type { Node } from './split'
 
+/** If nothing is audible yet, the first clip with sound is switched on, as in the camera roll. */
+function withDefaultSound(p: Project): Project {
+  if (p.items.some((m) => m.soundOn)) return p
+  const first = p.items.find((m) => m.hasAudio)
+  return first ? { ...p, items: p.items.map((m) => (m.id === first.id ? { ...m, soundOn: true } : m)) } : p
+}
+
 const canvasAspect = (p: Project) => ASPECTS[p.aspect][0] / ASPECTS[p.aspect][1]
 
 /** Pick the best layout for the panels when their count no longer matches the layout. */
@@ -42,13 +49,11 @@ export function addItems(p: Project, items: MediaItem[]): Project {
     order: [...p.order, ...add.map((m) => m.id)],
     layoutId: '', // A new count picks the best-fitting layout for it.
   }
-  // The first clip with sound becomes the story's sound, as in the camera roll.
-  if (!next.audioFrom) next.audioFrom = next.items.find((m) => m.hasAudio)?.id ?? null
-  return relayout(next)
+  return relayout(withDefaultSound(next))
 }
 
 export function colorItem(color: string): MediaItem {
-  return { ...ITEM_DEFAULTS, id: newId(), kind: 'color', name: 'Colour', color, width: 1080, height: 1080, duration: 0, hasAudio: false, trimStart: 0, trimEnd: 0, end: 'freeze' }
+  return { ...ITEM_DEFAULTS, id: newId(), kind: 'color', name: 'Colour', color, width: 1080, height: 1080, duration: 0, hasAudio: false, trimStart: 0, trimEnd: 0, end: 'loop' }
 }
 
 /** Add media floating over the layout, centred and staggered so several don't land on top of each other. */
@@ -66,8 +71,7 @@ export function addFloating(p: Project, items: MediaItem[]): [Project, string | 
     opacity: 1,
   }))
   const next: Project = { ...p, items: [...p.items, ...add], layers: [...p.layers, ...layers] }
-  if (!next.audioFrom) next.audioFrom = next.items.find((m) => m.hasAudio)?.id ?? null
-  return [next, layers.at(-1)?.id ?? null]
+  return [withDefaultSound(next), layers.at(-1)?.id ?? null]
 }
 
 /** Move panels out of the layout to float on top (staggered so they don't stack exactly). The layout is cleared. */
@@ -104,7 +108,7 @@ export function dockLayer(p: Project, layerId: string): Project {
 
 function dropItem(p: Project, id: string): Project {
   const items = p.items.filter((m) => m.id !== id)
-  return { ...p, items, audioFrom: p.audioFrom === id ? (items.find((m) => m.hasAudio)?.id ?? null) : p.audioFrom }
+  return { ...p, items }
 }
 
 export function removeItem(p: Project, id: string): Project {
@@ -112,12 +116,13 @@ export function removeItem(p: Project, id: string): Project {
 }
 
 export function replaceItem(p: Project, oldId: string, m: MediaItem): Project {
+  const old = p.items.find((it) => it.id === oldId)
+  if (old?.soundOn && m.hasAudio) m = { ...m, soundOn: true, volume: old.volume }
   return {
     ...p,
     items: p.items.map((it) => (it.id === oldId ? m : it)),
     order: p.order.map((o) => (o === oldId ? m.id : o)),
     layers: p.layers.map((l) => (l.type === 'media' && l.itemId === oldId ? { ...l, itemId: m.id } : l)),
-    audioFrom: p.audioFrom === oldId ? (m.hasAudio ? m.id : null) : p.audioFrom,
   }
 }
 

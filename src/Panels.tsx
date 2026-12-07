@@ -2,13 +2,15 @@
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { ParamPicker, type SurfaceSpec } from './AdjustSurface'
-import { forgetAudio, importAudio } from './audio'
+import { forgetAudio, importAudio, soundingAt } from './audio'
 import { Icon } from './icons'
 import { isIdentity, PRESETS, thumbLooks } from './looks'
 import { registerBlob, resource } from './media'
 import { NO_LOOK, type LookPreset, type MediaItem, type Project } from './model'
 import type { Player } from './player'
 import { cssFill } from './render'
+import { ItemThumb } from './LayersSheet'
+import { Eq, usePlayer } from './Playback'
 import { Sheet, SPRING, StoryThumb } from './Sheets'
 import { editedLook, withLook } from './specs'
 
@@ -278,7 +280,14 @@ export function SoundSheet({ project, player, onLive, onChange, onBegin, onEnd, 
   onClose: () => void
   say: (msg: string) => void
 }) {
-  const withSound = project.items.filter((m) => m.hasAudio)
+  const clips = project.items.filter((m) => m.kind === 'video' && m.hasAudio)
+  const { time, playing } = usePlayer(player)
+  const where = (m: MediaItem) => {
+    const i = project.order.indexOf(m.id)
+    return i >= 0 ? `Panel ${i + 1}` : 'On top'
+  }
+  const setClip = (id: string, patch: Partial<MediaItem>, live = false) =>
+    (live ? onLive : onChange)({ ...project, items: project.items.map((m) => (m.id === id ? { ...m, ...patch } : m)) })
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -338,19 +347,28 @@ export function SoundSheet({ project, player, onLive, onChange, onBegin, onEnd, 
   )
 
   return (
-    <Sheet title="Sound" onClose={onClose}>
-      <p className="sub">Clip sound</p>
-      <div className="chips">
-        <button className={`chip ${project.audioFrom === null ? 'on' : ''}`} onClick={() => onChange({ ...project, audioFrom: null })}>
-          Off
-        </button>
-        {withSound.map((m) => (
-          <button key={m.id} className={`chip ${project.audioFrom === m.id ? 'on' : ''}`} onClick={() => onChange({ ...project, audioFrom: m.id })}>
-            Clip {project.order.indexOf(m.id) + 1}
-          </button>
-        ))}
-      </div>
-      {project.audioFrom && vol('Volume', project.clipVolume, (v) => ({ ...project, clipVolume: v }))}
+    <Sheet title="Sound mix" onClose={onClose}>
+      <p className="sub">Clips · mix any you like</p>
+      {clips.length ? (
+        clips.map((m) => (
+          <div key={m.id} className="mix">
+            <div className="mix-row">
+              <ItemThumb item={m} />
+              <span className="mix-name">
+                {where(m)}
+                <small>{m.end === 'loop' ? 'loops' : 'plays once'}{m.speed !== 1 ? ` · ${m.speed}×` : ''}</small>
+              </span>
+              <Eq on={playing && m.soundOn && soundingAt(m, time)} />
+              <Switch on={m.soundOn} onChange={(on) => setClip(m.id, { soundOn: on })} label={`Sound from ${where(m)}`} />
+            </div>
+            {m.soundOn && (
+              <Slider label="Volume" min={0} max={150} value={Math.round(m.volume * 100)} format={pct} onChange={(v) => setClip(m.id, { volume: v / 100 }, true)} onBegin={onBegin} onEnd={onEnd} />
+            )}
+          </div>
+        ))
+      ) : (
+        <p className="hint">None of your clips has sound.</p>
+      )}
 
       <p className="sub">Music</p>
       {project.music ? (
@@ -358,6 +376,7 @@ export function SoundSheet({ project, player, onLive, onChange, onBegin, onEnd, 
           <div className="audio-row">
             <span className="row-icon">{Icon.music}</span>
             <span className="audio-name">{project.music.name}</span>
+            <Eq on={playing} />
             <button className="icon-btn" onClick={addMusic} aria-label="Change music">
               {Icon.replace}
             </button>
@@ -399,6 +418,7 @@ export function SoundSheet({ project, player, onLive, onChange, onBegin, onEnd, 
           <div className="audio-row">
             <span className="row-icon">{Icon.mic}</span>
             <span className="audio-name">Voiceover · {project.voice.duration.toFixed(1)}s</span>
+            <Eq on={playing && time < project.voice.duration} />
             <button className="icon-btn" onClick={record} aria-label="Record again">
               {Icon.replace}
             </button>
@@ -417,6 +437,35 @@ export function SoundSheet({ project, player, onLive, onChange, onBegin, onEnd, 
           {Icon.mic} Record voiceover
         </button>
       )}
+    </Sheet>
+  )
+}
+
+/** An on/off switch with a sliding knob. */
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
+      <motion.span className="switch-knob" layout transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.25 }} />
+    </button>
+  )
+}
+
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3]
+
+/** A clip's playback speed: slow motion to fast forward. Its sound follows (pitch shifts, like tape). */
+export function SpeedSheet({ item, onChange, onClose }: { item: MediaItem; onChange: (speed: number) => void; onClose: () => void }) {
+  return (
+    <Sheet title="Speed" onClose={onClose}>
+      <div className="chips">
+        {SPEEDS.map((s) => (
+          <Seg key={s} on={(item.speed || 1) === s} onClick={() => onChange(s)} group="speed">
+            {s}×
+          </Seg>
+        ))}
+      </div>
+      <p className="hint">
+        {(item.trimEnd - item.trimStart).toFixed(1)}s of video plays for {((item.trimEnd - item.trimStart) / (item.speed || 1)).toFixed(1)}s in the story.
+      </p>
     </Sheet>
   )
 }

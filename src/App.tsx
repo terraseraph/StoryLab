@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   addFloating,
   floatItems,
@@ -28,7 +28,7 @@ import { LayoutPicker } from './LayoutPicker'
 import { HUE, MenuStack, type Level, type ToolDef } from './MenuStack'
 import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
 import { emptyProject, type Layer, type MediaItem, type Project } from './model'
-import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, StyleSheet } from './Panels'
+import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, SpeedSheet, StyleSheet } from './Panels'
 import { Player } from './player'
 import { panelFractions } from './render'
 import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
@@ -36,7 +36,7 @@ import { filterParams, styleParams } from './specs'
 import { Stage, type Selection } from './Stage'
 import { useHistory } from './useHistory'
 
-type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | null
+type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'speed' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | null
 type Screen = 'home' | 'pick' | 'edit'
 
 const ACCEPT = 'image/*,video/*,.heic,.heif,.gif,.webp'
@@ -293,9 +293,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const time = useSyncExternalStore(player.subscribe, () => player.time)
-  const playing = useSyncExternalStore(player.subscribe, () => player.playing)
-  const duration = useSyncExternalStore(player.subscribe, () => player.duration)
 
   // ---------------- screens ----------------
   if (screen === 'home') {
@@ -390,11 +387,12 @@ export function App() {
         isMedia && D('filter', Icon.filter, 'Filter', () => openPanel('filters'), { opens: true, color: HUE.filter }),
         !isMedia && D('color', Icon.palette, 'Colour', () => openPanel('color'), { opens: true }),
         selItem.kind === 'video' && D('trim', Icon.trim, 'Trim', () => openPanel('trim'), { opens: true }),
+        selItem.kind === 'video' && D('speed', Icon.speed, selItem.speed !== 1 ? `${selItem.speed}×` : 'Speed', () => openPanel('speed'), { opens: true, on: selItem.speed !== 1 }),
         selItem.kind === 'video' &&
           D('loop', Icon.loop, selItem.end === 'loop' ? 'Loops' : 'Holds end', () => commit((p) => updateItem(p, selItem.id, { end: selItem.end === 'loop' ? 'freeze' : 'loop' })), { on: selItem.end === 'loop' }),
         selItem.hasAudio &&
-          D('sound', project.audioFrom === selItem.id ? Icon.sound : Icon.mute, project.audioFrom === selItem.id ? 'Its sound' : 'Use sound', () => commit((p) => ({ ...p, audioFrom: p.audioFrom === selItem.id ? null : selItem.id })), {
-            on: project.audioFrom === selItem.id,
+          D('sound', selItem.soundOn ? Icon.sound : Icon.mute, selItem.soundOn ? 'Sound on' : 'Muted', () => commit((p) => updateItem(p, selItem.id, { soundOn: !selItem.soundOn })), {
+            on: selItem.soundOn,
             color: HUE.sound,
           }),
         !floating && D('caption', Icon.caption, 'Caption', () => newText((selection as { index: number }).index), { color: HUE.layer }),
@@ -503,6 +501,8 @@ export function App() {
         return selItem?.kind === 'video' ? (
           <TrimSheet key="trim" item={selItem} player={player} onLive={(patch) => live((p) => updateItem(p, selItem.id, patch))} onBegin={begin} onEnd={end} onClose={close} />
         ) : null
+      case 'speed':
+        return selItem?.kind === 'video' ? <SpeedSheet key="speed" item={selItem} onChange={(speed) => commit((p) => updateItem(p, selItem.id, { speed }))} onClose={close} /> : null
       case 'length':
         return <LengthSheet key="length" project={project} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} onClose={close} />
       case 'layers':
@@ -536,9 +536,10 @@ export function App() {
     layout: { label: 'Layout', color: HUE.story, pick: 'Layout' },
     filters: { label: ctx && filterScope === 'panel' ? 'Filter' : 'Story filter', color: HUE.filter, pick: ctx ? 'Filter' : 'Filters' },
     style: { label: 'Style', color: HUE.style, pick: 'Style' },
-    sound: { label: 'Sound', color: HUE.sound, pick: 'Sound' },
+    sound: { label: 'Sound mix', color: HUE.sound, pick: 'Sound' },
     crop: { label: 'Crop', color: HUE.panel, pick: 'Crop' },
     trim: { label: 'Trim', color: HUE.panel, pick: 'Trim' },
+    speed: { label: 'Speed', color: HUE.panel, pick: selItem && selItem.speed !== 1 ? `${selItem.speed}×` : 'Speed' },
     color: { label: 'Colour', color: ctx?.color ?? HUE.panel, pick: 'Colour' },
     adjust: { label: 'Adjust', color: HUE.layer, pick: 'Adjust' },
     length: { label: 'Story length', color: HUE.story },
@@ -597,26 +598,6 @@ export function App() {
           )}
         </AnimatePresence>
 
-        <AnimatePresence initial={false}>
-          {!clean && (
-            <motion.div key="transport" className="transport-bar" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
-              <div className="transport">
-                <IconBtn label={playing ? 'Pause' : 'Play'} onClick={() => (playing ? player.pause() : player.play())}>
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span key={playing ? 'p' : 'r'} className="swap-icon" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ type: 'spring', bounce: 0.4, visualDuration: 0.2 }}>
-                      {playing ? Icon.pause : Icon.play}
-                    </motion.span>
-                  </AnimatePresence>
-                </IconBtn>
-                <input className="scrub" type="range" min={0} max={duration || 1} step={0.01} value={time} aria-label="Position" onChange={(e) => player.seek(Number(e.target.value))} />
-                <motion.button whileTap={{ scale: 0.9 }} className={`time ${panel === 'length' ? 'on' : ''}`} onClick={() => openPanel('length')} aria-label="Story length">
-                  {Icon.clock} {duration.toFixed(1)}s
-                </motion.button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         <Stage
           project={project}
           player={player}
@@ -625,7 +606,7 @@ export function App() {
             setSelection(s)
             setClean(false)
             // A new selection keeps panels that still apply to it; the rest close.
-            setPanel((cur) => (s ? (cur && ['filters', 'crop', 'trim', 'color', 'adjust', 'layers'].includes(cur) ? cur : null) : cur && ['trim', 'crop', 'color', 'adjust', 'add'].includes(cur) ? null : cur))
+            setPanel((cur) => (s ? (cur && ['filters', 'crop', 'trim', 'speed', 'color', 'adjust', 'layers'].includes(cur) ? cur : null) : cur && ['trim', 'speed', 'crop', 'color', 'adjust', 'add'].includes(cur) ? null : cur))
           }}
           onEditText={(id) => {
             begin()
@@ -638,6 +619,9 @@ export function App() {
           onSurfaceTap={() => setClean((c) => !c)}
           allGutters={panel === 'layout'}
           onLayoutChip={project.order.length > 1 ? () => setScreen('pick') : null}
+          onLength={() => openPanel('length')}
+          lengthOpen={panel === 'length'}
+          onToggleSound={(id) => commit((p) => updateItem(p, id, { soundOn: !p.items.find((m) => m.id === id)?.soundOn }))}
         />
 
         <AnimatePresence initial={false}>

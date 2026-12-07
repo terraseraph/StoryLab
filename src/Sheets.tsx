@@ -223,7 +223,7 @@ export function TrimSheet({ item, player, onLive, onBegin, onEnd, onClose }: {
     } else if (drag.current === 'end') {
       const trimEnd = Math.min(total, Math.max(t, item.trimStart + MIN))
       onLive({ trimEnd })
-      player.seek(Math.max(0, trimEnd - item.trimStart - 0.05))
+      player.seek(Math.max(0, (trimEnd - item.trimStart) / (item.speed || 1) - 0.05))
     }
   }
 

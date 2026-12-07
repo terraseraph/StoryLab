@@ -8,7 +8,7 @@ import { cssFill, FONTS } from './render'
 import { Sheet, SPRING } from './Sheets'
 import type { Selection } from './Stage'
 
-function ItemThumb({ item }: { item: MediaItem | undefined }) {
+export function ItemThumb({ item }: { item: MediaItem | undefined }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current

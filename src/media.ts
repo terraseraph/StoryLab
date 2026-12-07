@@ -171,7 +171,7 @@ async function loadVideo(id: string, blob: Blob) {
 
 export async function importFile(file: File): Promise<MediaItem> {
   const id = newId()
-  const base = { ...ITEM_DEFAULTS, id, name: file.name, end: 'freeze' as const }
+  const base = { ...ITEM_DEFAULTS, id, name: file.name, end: 'loop' as const }
   if (file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) {
     const v = await loadVideo(id, file)
     return { ...base, kind: 'video', width: v.w, height: v.h, duration: v.duration, hasAudio: !!v.res.audio, trimStart: v.first, trimEnd: v.duration }
@@ -227,7 +227,8 @@ export class VideoStream {
   localTime(t: number) {
     const m = this.item
     const len = Math.max(0.05, m.trimEnd - m.trimStart)
-    const local = m.end === 'loop' ? t % len : Math.min(t, len - 0.001)
+    const mt = t * (m.speed || 1)
+    const local = m.end === 'loop' ? mt % len : Math.min(mt, len - 0.001)
     return m.trimStart + local
   }
 

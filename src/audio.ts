@@ -2,7 +2,7 @@
 // The preview plays it on an AudioContext; the export renders the same graph on an OfflineAudioContext.
 import { AudioBufferSink } from 'mediabunny'
 import { resource } from './media'
-import { itemById, newId, storyDuration, type AudioClip, type Project } from './model'
+import { clipLength, newId, storyDuration, type AudioClip, type MediaItem, type Project } from './model'
 
 const SR = 48000
 const buffers = new Map<string, Promise<AudioBuffer | null>>()
@@ -63,27 +63,37 @@ export async function importAudio(blob: Blob, name: string, register: (id: strin
 }
 
 export interface MixBuffers {
-  clip: AudioBuffer | null
+  clips: Map<string, AudioBuffer>
   music: AudioBuffer | null
   voice: AudioBuffer | null
 }
 
+/** Clips whose sound is in the mix: switched on, with a sound track, and in the story (a panel or a visible layer). */
+export function soundClips(p: Project): MediaItem[] {
+  const shown = new Set([...p.order, ...p.layers.flatMap((l) => (l.type === 'media' && !l.hidden ? [l.itemId] : []))])
+  return p.items.filter((m) => m.kind === 'video' && m.hasAudio && m.soundOn && shown.has(m.id) && resource(m.id)?.audio)
+}
+
 export async function loadMix(p: Project): Promise<MixBuffers> {
-  const [clip, music, voice] = await Promise.all([
-    p.audioFrom ? audioBuffer(p.audioFrom, 'clip') : null,
+  const list = soundClips(p)
+  const [clipBufs, music, voice] = await Promise.all([
+    Promise.all(list.map((m) => audioBuffer(m.id, 'clip'))),
     p.music ? audioBuffer(p.music.id, 'file') : null,
     p.voice ? audioBuffer(p.voice.id, 'file') : null,
   ])
-  return { clip, music, voice }
+  const clips = new Map<string, AudioBuffer>()
+  list.forEach((m, i) => clipBufs[i] && clips.set(m.id, clipBufs[i]!))
+  return { clips, music, voice }
 }
 
 /** Everything that changes what you hear; when it changes, the preview reloads and reschedules. */
-export const mixKey = (p: Project) => {
-  const m = p.audioFrom ? itemById(p, p.audioFrom) : undefined
-  return JSON.stringify([p.audioFrom, m?.trimStart, m?.trimEnd, m?.end, p.clipVolume, p.music, p.voice, p.musicFade, p.duck, storyDuration(p)])
-}
+export const mixKey = (p: Project) =>
+  JSON.stringify([soundClips(p).map((m) => [m.id, m.trimStart, m.trimEnd, m.end, m.speed, m.volume]), p.music, p.voice, p.musicFade, p.duck, storyDuration(p)])
 
-export const hasSound = (p: Project) => !!((p.audioFrom && resource(p.audioFrom)?.audio) || p.music || p.voice)
+export const hasSound = (p: Project) => soundClips(p).length > 0 || !!p.music || !!p.voice
+
+/** Whether a clip is making sound at story time t (a clip set to hold its end goes quiet when it ends). */
+export const soundingAt = (m: MediaItem, t: number) => m.end === 'loop' || t < clipLength(m)
 
 const DUCK = 0.3
 
@@ -119,20 +129,24 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, b: MixBuffers, wh
     out.push(src)
   }
 
-  const m = p.audioFrom ? itemById(p, p.audioFrom) : undefined
-  if (b.clip && m) {
+  // Every clip that's on, each at its own volume and speed (speed changes pitch, like a tape).
+  for (const m of soundClips(p)) {
+    const buf = b.clips.get(m.id)
+    if (!buf) continue
     const len = Math.max(0.05, m.trimEnd - m.trimStart)
-    if (m.end === 'loop' || from < len) {
-      play(b.clip, (t) => p.clipVolume * duck(t), duckPts, (s) => {
-        if (m.end === 'loop') {
-          s.loop = true
-          s.loopStart = m.trimStart
-          s.loopEnd = m.trimEnd
-          return [m.trimStart + (from % len)]
-        }
-        return [m.trimStart + from, len - from]
-      })
-    }
+    const sp = m.speed || 1
+    const at = from * sp
+    if (m.end !== 'loop' && at >= len) continue
+    play(buf, (t) => m.volume * duck(t), duckPts, (s) => {
+      s.playbackRate.value = sp
+      if (m.end === 'loop') {
+        s.loop = true
+        s.loopStart = m.trimStart
+        s.loopEnd = m.trimEnd
+        return [m.trimStart + (at % len)]
+      }
+      return [m.trimStart + at, len - at]
+    })
   }
 
   if (b.music && p.music) {
@@ -157,7 +171,7 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, b: MixBuffers, wh
 export async function renderMix(p: Project): Promise<AudioBuffer | null> {
   if (!hasSound(p)) return null
   const b = await loadMix(p)
-  if (!b.clip && !b.music && !b.voice) return null
+  if (!b.clips.size && !b.music && !b.voice) return null
   const D = storyDuration(p)
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(D * SR)), SR)
   scheduleMix(ctx, p, b, 0, 0)

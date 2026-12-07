@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
 import { AdjustSurface, type SurfaceSpec } from './AdjustSurface'
 import { Dividers } from './Dividers'
+import { SoundBadges, Transport } from './Playback'
 import { layoutById } from './layouts'
 import { ASPECTS, type Layer, type MediaItem, type Project } from './model'
 import type { Player } from './player'
@@ -27,6 +28,9 @@ interface Props {
   /** Show every gutter handle (Layout panel open); otherwise only the selected panel's. */
   allGutters: boolean
   onLayoutChip: (() => void) | null
+  onLength: () => void
+  lengthOpen: boolean
+  onToggleSound: (id: string) => void
 }
 
 type Pt = { x: number; y: number }
@@ -37,7 +41,7 @@ const SNAP = 0.015
 const spring = { type: 'spring', bounce: 0.22, visualDuration: 0.32 } as const
 
 export function Stage(props: Props) {
-  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, onLayoutChip } = props
+  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, onLayoutChip, onLength, lengthOpen, onToggleSound } = props
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [wrapRef, animateWrap] = useAnimate()
@@ -377,7 +381,7 @@ export function Stage(props: Props) {
         {guides.v && <div className="guide v" />}
         {guides.h && <div className="guide h" />}
         <AnimatePresence>
-          {onLayoutChip && layoutName && !surface && !selection && (
+          {onLayoutChip && layoutName && !surface && !selection && size.w >= 320 && (
             <motion.button
               key="chip"
               className="layout-chip"
@@ -393,6 +397,8 @@ export function Stage(props: Props) {
             </motion.button>
           )}
         </AnimatePresence>
+        {!surface && <SoundBadges project={project} player={player} k={k} onToggle={onToggleSound} />}
+        {!surface && <Transport player={player} onLength={onLength} lengthOpen={lengthOpen} />}
         {surface && <AdjustSurface spec={surface} onTap={onSurfaceTap} />}
       </motion.div>
     </div>

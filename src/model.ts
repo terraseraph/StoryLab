@@ -24,8 +24,13 @@ export interface MediaItem {
   hasAudio: boolean
   trimStart: number
   trimEnd: number
-  /** What a video does once its trimmed clip ends before the story does. */
+  /** What a video does once its trimmed clip ends before the story does (loop by default, sound included). */
   end: 'freeze' | 'loop'
+  /** Playback speed (0.25–4). */
+  speed: number
+  /** Whether this clip's sound is in the mix, and how loud. */
+  soundOn: boolean
+  volume: number
   /** Framing inside its slot: zoom ≥ 1 on top of cover-fit, pan -1..1 on each axis (0 = centred). */
   zoom: number
   panX: number
@@ -118,8 +123,6 @@ export interface Project {
   order: string[]
   /** Text and floating media, bottom to top, drawn over the layout. */
   layers: Layer[]
-  /** Which video's sound plays. null = silent. */
-  audioFrom: string | null
   /** Story length in seconds; null = auto (the longest clip, or 5 s with no video). */
   duration: number | null
   /** Story-wide look, applied to every panel without its own. */
@@ -127,7 +130,6 @@ export interface Project {
   /** Panel outline, px at 1080 wide. */
   border: number
   borderColor: string
-  clipVolume: number
   music: AudioClip | null
   voice: AudioClip | null
   /** Fade music in and out at the story's ends. */
@@ -152,12 +154,10 @@ export function emptyProject(): Project {
     items: [],
     order: [],
     layers: [],
-    audioFrom: null,
     duration: null,
     look: NO_LOOK,
     border: 0,
     borderColor: '#111111',
-    clipVolume: 1,
     music: null,
     voice: null,
     musicFade: true,
@@ -165,19 +165,20 @@ export function emptyProject(): Project {
   }
 }
 
-export const ITEM_DEFAULTS = { zoom: 1, panX: 0, panY: 0, fit: 'cover', rotate: 0, flip: false, look: null } as const
+export const ITEM_DEFAULTS = { zoom: 1, panX: 0, panY: 0, fit: 'cover', rotate: 0, flip: false, look: null, speed: 1, soundOn: false, volume: 1 } as const
 
-type OldProject = Partial<Project> & { texts?: Omit<TextLayer, 'type'>[]; stillDuration?: number; rects?: unknown }
+type OldProject = Partial<Project> & { texts?: Omit<TextLayer, 'type'>[]; stillDuration?: number; rects?: unknown; audioFrom?: string | null; clipVolume?: number }
 
 /** Bring an older saved project up to the current shape. */
 export function normalize(old: Project): Project {
   const p = old as OldProject
   const base = emptyProject()
   const layers: Layer[] = p.layers ?? (p.texts ?? []).map((t) => ({ ...t, type: 'text' as const }))
-  const items = (p.items ?? []).map((m) => ({ ...ITEM_DEFAULTS, ...m }))
+  // Before mixing, one clip's sound played (audioFrom) at one volume.
+  const items = (p.items ?? []).map((m) => ({ ...ITEM_DEFAULTS, ...m, ...(p.audioFrom !== undefined ? { soundOn: m.id === p.audioFrom, volume: p.clipVolume ?? 1 } : {}) }))
   const hasVideo = items.some((m) => m.kind === 'video')
   const duration = p.duration !== undefined ? p.duration : !hasVideo && p.stillDuration && p.stillDuration !== 5 ? p.stillDuration : null
-  const { texts: _t, stillDuration: _s, rects: _r, ...rest } = p
+  const { texts: _t, stillDuration: _s, rects: _r, audioFrom: _a, clipVolume: _c, ...rest } = p
   return { ...base, ...rest, v: 3, items, layers, duration, tree: p.tree ?? null }
 }
 
@@ -185,7 +186,8 @@ export function normalize(old: Project): Project {
 export const turned = (m: Pick<MediaItem, 'width' | 'height' | 'rotate'>) =>
   m.rotate === 90 || m.rotate === 270 ? { w: m.height, h: m.width } : { w: m.width, h: m.height }
 
-export const clipLength = (m: MediaItem) => Math.max(0.1, m.trimEnd - m.trimStart)
+/** How long a clip lasts in the story: its trim at its speed. */
+export const clipLength = (m: MediaItem) => Math.max(0.1, (m.trimEnd - m.trimStart) / (m.speed || 1))
 
 /** What the length would be on Auto: the longest trimmed clip, or 5 s with no video. */
 export function autoDuration(p: Project): number {
