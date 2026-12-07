@@ -55,6 +55,7 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Motion** | Springy sheets, toolbars, selection ring, toasts, layout carousel and layer list (Motion for React), respecting the system's reduced-motion setting. |
 | **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
 | **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |
+| **Photo or video** | A switch in the top bar. Auto makes a photo while everything is still and a video once anything moves or makes sound (a video, GIF, animated text or sticker, music, voiceover). In photo mode the story holds still and the time pill picks the frame the photo is taken from. |
 | **Export & share** | Video (MP4, H.264 at 30 fps, AAC sound) or a Photo (JPEG or PNG of any moment you pick), at 1080p or 720p, with progress and Cancel. Then the share sheet (Instagram, TikTok, Messages…) where supported, and *Save video* everywhere. |
 
 Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, Esc to deselect, arrows to nudge

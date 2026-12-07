@@ -156,6 +156,10 @@ export interface Project {
   musicFade: boolean
   /** Lower music and clip sound while the voiceover plays. */
   duck: boolean
+  /** What this story makes: a video, a photo, or Auto (video once anything moves or sounds). */
+  output: 'auto' | 'video' | 'photo'
+  /** The moment a photo is taken from, seconds. */
+  photoAt: number
 }
 
 export const MAX_ITEMS = 9
@@ -182,6 +186,8 @@ export function emptyProject(): Project {
     voice: null,
     musicFade: true,
     duck: true,
+    output: 'auto',
+    photoAt: 0,
   }
 }
 
@@ -224,3 +230,14 @@ export const itemById = (p: Project, id: string) => p.items.find((m) => m.id ===
 export const floatingIds = (p: Project) => p.layers.flatMap((l) => (l.type === 'media' ? [l.itemId] : []))
 
 export const isGradient = (fill: string) => fill.startsWith('linear(')
+
+/** Anything that moves or makes sound: videos, GIFs, animated text or stickers, music or a voiceover. */
+export function hasMotion(p: Project): boolean {
+  const shown = new Set([...p.order, ...p.layers.flatMap((l) => (l.type === 'media' && !l.hidden ? [l.itemId] : []))])
+  if (p.items.some((m) => shown.has(m.id) && (m.kind === 'video' || m.kind === 'anim'))) return true
+  if (p.layers.some((l) => !l.hidden && l.type !== 'media' && l.anim && l.anim !== 'none')) return true
+  return !!(p.music || p.voice)
+}
+
+/** Photo or video: your choice, or Auto (photo until something moves). */
+export const outputMode = (p: Project): 'video' | 'photo' => (p.output === 'auto' ? (hasMotion(p) ? 'video' : 'photo') : p.output)

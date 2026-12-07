@@ -58,5 +58,6 @@ export const Icon = {
   motion: <I><path d="M4 16c3-8 6-8 9 0s6 8 7-2" /><circle cx="20" cy="5" r="1.4" fill="currentColor" /></I>,
   emoji: <I><circle cx="12" cy="12" r="9" /><path d="M8 14.5c1 1.4 2.4 2 4 2s3-.6 4-2" /><circle cx="9" cy="9.5" r="1" fill="currentColor" /><circle cx="15" cy="9.5" r="1" fill="currentColor" /></I>,
   camera: <I><path d="M3.5 8.5h3l2-3h7l2 3h3v11h-17z" /><circle cx="12" cy="13.5" r="3.6" /></I>,
+  expand: <I><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></I>,
   film: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M3 15h18M8 4v5M16 4v5M8 15v5M16 15v5" /></I>,
 }

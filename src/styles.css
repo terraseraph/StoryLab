@@ -576,3 +576,19 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .aspect-row { flex-wrap: nowrap; justify-content: flex-start; padding: 6px 12px; }
 @media (min-width: 500px) { .aspect-row { justify-content: center; } }
 .export-body .chip-text svg { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* ---------- v0.8: photo / video ---------- */
+.mode-toggle { color: var(--accent); }
+.mode-toggle.photo { color: #ff6b9a; }
+.mode-toggle svg { width: 22px; height: 22px; }
+.mode-auto { position: absolute; right: 3px; bottom: 4px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 99px; background: var(--panel-3); color: var(--muted); font-size: 8.5px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+.topbar .play-pill.photo { box-shadow: inset 0 0 0 1.5px rgba(255, 107, 154, 0.5); }
+.topbar .pp-cam { background: #ff6b9a; color: #2a0d16; }
+.topbar .pp-cam svg { width: 16px; height: 16px; }
+.timeline.photo { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px rgba(255, 107, 154, 0.5); }
+.timeline.photo .scrub { accent-color: #ff6b9a; }
+.tl-time { display: inline-flex; align-items: center; gap: 5px; }
+.tl-time svg { width: 15px; height: 15px; color: #ff6b9a; }
+.tl-note { font-size: 12.5px; color: var(--muted); padding-right: 4px; }
+.sheet-extra { gap: 6px; }
+.chip.small svg { width: 14px; height: 14px; }

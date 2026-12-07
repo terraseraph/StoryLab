@@ -65,37 +65,94 @@ export function ProgressLine({ player }: { player: Player }) {
   )
 }
 
-/** Play/pause and the time, in the top bar. Tap the time to drop the timeline down. */
-export function PlayControl({ player, open, onToggle }: { player: Player; open: boolean; onToggle: () => void }) {
+/** Play/pause and the time, in the top bar. Tap the time to drop the timeline down. In photo mode it shows the
+ *  frame the photo is taken from instead (tap it to pick another). */
+export function PlayControl({ player, open, onToggle, photoAt }: { player: Player; open: boolean; onToggle: () => void; photoAt: number | null }) {
   const { time, playing, duration } = usePlayer(player)
+  const photo = photoAt !== null
   return (
-    <div className={`play-pill ${open ? 'open' : ''}`}>
-      <motion.button className="pp-play" onClick={() => (playing ? player.pause() : player.play())} whileTap={{ scale: 0.85 }} aria-label={playing ? 'Pause' : 'Play'}>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span key={playing ? 'p' : 'r'} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.3, opacity: 0 }} transition={SPRING}>
-            {playing ? Icon.pause : Icon.play}
-          </motion.span>
-        </AnimatePresence>
+    <motion.div className={`play-pill ${open ? 'open' : ''} ${photo ? 'photo' : ''}`} layout transition={SPRING}>
+      {photo ? (
+        <span className="pp-play pp-cam" aria-hidden>
+          {Icon.camera}
+        </span>
+      ) : (
+        <motion.button className="pp-play" onClick={() => (playing ? player.pause() : player.play())} whileTap={{ scale: 0.85 }} aria-label={playing ? 'Pause' : 'Play'}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span key={playing ? 'p' : 'r'} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.3, opacity: 0 }} transition={SPRING}>
+              {playing ? Icon.pause : Icon.play}
+            </motion.span>
+          </AnimatePresence>
+        </motion.button>
+      )}
+      <motion.button className="pp-time" onClick={onToggle} whileTap={{ scale: 0.9 }} aria-label={photo ? 'Choose the frame for the photo' : open ? 'Hide timeline' : 'Show timeline'} aria-expanded={open}>
+        {clock(photo ? photoAt : time)}
+        {!photo && <span className="pp-of"> / {clock(duration)}</span>}
       </motion.button>
-      <motion.button className="pp-time" onClick={onToggle} whileTap={{ scale: 0.9 }} aria-label={open ? 'Hide timeline' : 'Show timeline'} aria-expanded={open}>
-        {clock(time)}
-        <span className="pp-of"> / {clock(duration)}</span>
-      </motion.button>
-    </div>
+    </motion.div>
   )
 }
 
-/** The timeline that drops down from the top bar: a big scrubber, the time, and the story length. */
-export function Timeline({ player, onLength, lengthOpen }: { player: Player; onLength: () => void; lengthOpen: boolean }) {
+/** The timeline that drops down from the top bar: a big scrubber, the time, and the story length. In photo mode it
+ *  picks the photo's frame. */
+export function Timeline({ player, onLength, lengthOpen, photoAt, onPhotoAt }: {
+  player: Player
+  onLength: () => void
+  lengthOpen: boolean
+  photoAt: number | null
+  onPhotoAt: (t: number) => void
+}) {
   const { time, duration } = usePlayer(player)
+  const photo = photoAt !== null
+  const value = photo ? Math.min(photoAt, duration) : time
   return (
-    <motion.div className="timeline" initial={{ y: -16, opacity: 0, scaleY: 0.8 }} animate={{ y: 0, opacity: 1, scaleY: 1 }} exit={{ y: -12, opacity: 0, scaleY: 0.85, transition: { duration: 0.14 } }} transition={SPRING}>
-      <span className="tl-time">{clock(time)}</span>
-      <input className="scrub" type="range" min={0} max={duration || 1} step={0.01} value={time} aria-label="Position" onChange={(e) => player.seek(Number(e.target.value))} />
-      <motion.button className={`tl-len ${lengthOpen ? 'on' : ''}`} onClick={onLength} whileTap={{ scale: 0.9 }} aria-label="Story length">
-        {Icon.clock} {duration.toFixed(1)}s
-      </motion.button>
+    <motion.div className={`timeline ${photo ? 'photo' : ''}`} initial={{ y: -16, opacity: 0, scaleY: 0.8 }} animate={{ y: 0, opacity: 1, scaleY: 1 }} exit={{ y: -12, opacity: 0, scaleY: 0.85, transition: { duration: 0.14 } }} transition={SPRING}>
+      <span className="tl-time">{photo ? Icon.camera : null}{clock(value)}</span>
+      <input
+        className="scrub"
+        type="range"
+        min={0}
+        max={duration || 1}
+        step={0.01}
+        value={value}
+        aria-label={photo ? 'Frame for the photo' : 'Position'}
+        onChange={(e) => {
+          const t = Number(e.target.value)
+          if (photo) onPhotoAt(t)
+          player.seek(t)
+        }}
+      />
+      {photo ? (
+        <span className="tl-note">Frame</span>
+      ) : (
+        <motion.button className={`tl-len ${lengthOpen ? 'on' : ''}`} onClick={onLength} whileTap={{ scale: 0.9 }} aria-label="Story length">
+          {Icon.clock} {duration.toFixed(1)}s
+        </motion.button>
+      )}
     </motion.div>
+  )
+}
+
+/** Photo / video, in the top bar. The icon flips with a little spin. */
+export function ModeToggle({ mode, auto, onToggle }: { mode: 'video' | 'photo'; auto: boolean; onToggle: () => void }) {
+  return (
+    <motion.button
+      className={`icon-btn mode-toggle ${mode}`}
+      onClick={() => {
+        navigator.vibrate?.(8)
+        onToggle()
+      }}
+      whileTap={{ scale: 0.82 }}
+      aria-label={`Making a ${mode}${auto ? ' (auto)' : ''}. Switch to ${mode === 'video' ? 'photo' : 'video'}`}
+      title={mode === 'video' ? 'Video' : 'Photo'}
+    >
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span key={mode} className="swap-icon" initial={{ rotate: -90, scale: 0.4, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0.4, opacity: 0 }} transition={{ type: 'spring', bounce: 0.45, visualDuration: 0.3 }}>
+          {mode === 'video' ? Icon.film : Icon.camera}
+        </motion.span>
+      </AnimatePresence>
+      {auto && <span className="mode-auto" aria-hidden>A</span>}
+    </motion.button>
   )
 }
 

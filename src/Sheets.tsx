@@ -63,17 +63,26 @@ export function StoryThumb({ project, width, layers = false }: { project: Projec
   return <canvas ref={ref} width={w} height={h} style={{ width, height: h / 2 }} />
 }
 
-export function LayoutSheet({ project, onChange, onClose }: { project: Project; onChange: (p: Project) => void; onClose: () => void }) {
+export function LayoutSheet({ project, onChange, onClose, onBigView }: { project: Project; onChange: (p: Project) => void; onClose: () => void; onBigView?: () => void }) {
   const layouts = layoutsFor(project.order.length)
   return (
     <Sheet
       title="Layout"
       onClose={onClose}
-      extra={project.tree && (
-        <button className="chip ghost small" onClick={() => onChange({ ...project, tree: null })}>
-          Reset dividers
-        </button>
-      )}
+      extra={
+        <>
+          {project.tree && (
+            <button className="chip ghost small" onClick={() => onChange({ ...project, tree: null })}>
+              Reset dividers
+            </button>
+          )}
+          {onBigView && project.order.length > 1 && (
+            <button className="chip ghost small" onClick={onBigView}>
+              {Icon.expand} Big view
+            </button>
+          )}
+        </>
+      }
     >
       <div className="chips">
         {(Object.keys(ASPECTS) as Aspect[]).map((a) => (
@@ -349,8 +358,9 @@ function StillPreview({ project, time, width }: { project: Project; time: number
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`
 
-export function ExportSheet({ project, startTime, onClose, onLive, onChange, onBegin, onEnd }: {
+export function ExportSheet({ project, startMode, startTime, onClose, onLive, onChange, onBegin, onEnd }: {
   project: Project
+  startMode: 'video' | 'photo'
   /** Where the preview was, so a photo starts on the frame you were looking at. */
   startTime: number
   onClose: () => void
@@ -359,7 +369,7 @@ export function ExportSheet({ project, startTime, onClose, onLive, onChange, onB
   onBegin: () => void
   onEnd: () => void
 }) {
-  const [mode, setMode] = useState<'video' | 'photo'>('video')
+  const [mode, setMode] = useState<'video' | 'photo'>(startMode)
   const [format, setFormat] = useState<StillFormat>('jpeg')
   const [stillAt, setStillAt] = useState(startTime)
   const [quality, setQuality] = useState<ExportQuality>('1080p')

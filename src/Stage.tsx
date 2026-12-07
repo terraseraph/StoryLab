@@ -28,6 +28,8 @@ interface Props {
   allGutters: boolean
   /** Show each clip's sound badge (while the Sound mix panel is open). */
   showSound: boolean
+  /** Video mode shows the progress line along the top. */
+  showProgress: boolean
   onToggleSound: (id: string) => void
 }
 
@@ -39,7 +41,7 @@ const SNAP = 0.015
 const spring = { type: 'spring', bounce: 0.22, visualDuration: 0.32 } as const
 
 export function Stage(props: Props) {
-  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, showSound, onToggleSound } = props
+  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, showSound, showProgress, onToggleSound } = props
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [wrapRef, animateWrap] = useAnimate()
@@ -378,7 +380,7 @@ export function Stage(props: Props) {
         {guides.v && <div className="guide v" />}
         {guides.h && <div className="guide h" />}
         {!surface && showSound && <SoundBadges project={project} player={player} k={k} onToggle={onToggleSound} />}
-        {!surface && <ProgressLine player={player} />}
+        {!surface && showProgress && <ProgressLine player={player} />}
         {surface && <AdjustSurface spec={surface} onTap={onSurfaceTap} />}
       </motion.div>
     </div>

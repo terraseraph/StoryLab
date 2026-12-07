@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   addFloating,
   addSticker,
@@ -29,9 +29,9 @@ import { layoutById } from './layouts'
 import { LayoutPicker } from './LayoutPicker'
 import { HUE, MenuStack, type Level, type ToolDef } from './MenuStack'
 import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
-import { emptyProject, type Layer, type MediaItem, type Project } from './model'
+import { emptyProject, hasMotion, outputMode, type Layer, type MediaItem, type Project } from './model'
 import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, SpeedSheet, StyleSheet } from './Panels'
-import { PlayControl, Timeline } from './Playback'
+import { ModeToggle, PlayControl, Timeline } from './Playback'
 import { Player } from './player'
 import { panelFractions } from './render'
 import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
@@ -129,7 +129,7 @@ export function App() {
     // Show the layout it picked, so the auto layout is visible and easy to change.
     const pick = project.order.length + items.length > 1
     setScreen(pick ? 'pick' : 'edit')
-    if (!pick && screen === 'home') player.play()
+    if (!pick && screen === 'home' && items.some((m) => m.kind === 'video' || m.kind === 'anim')) player.play()
   }
 
   const addOnTop = async () => {
@@ -172,7 +172,7 @@ export function App() {
         h.reset(p)
         setScreen('edit')
         player.seek(0)
-        player.play()
+        if (outputMode(p) === 'video') player.play()
         if (d.missing) say(`${d.missing} item${d.missing > 1 ? 's' : ''} couldn't be reopened.`)
       }
     } finally {
@@ -191,6 +191,35 @@ export function App() {
     setPanel(null)
     setScreen('home')
   }
+
+  // ---- photo / video ----
+  const mode = outputMode(project)
+  const moving = hasMotion(project)
+  const toggleMode = () => {
+    if (mode === 'video') {
+      // Photo: freeze on the frame you're looking at; it's the one the photo is taken from.
+      player.pause()
+      const at = Math.round(player.time * 100) / 100
+      commit((p) => ({ ...p, output: 'photo', photoAt: at }))
+      say(moving ? 'Photo · tap the time to pick the frame' : 'Photo')
+    } else {
+      commit((p) => ({ ...p, output: 'video' }))
+      say('Video')
+    }
+  }
+  // Something starts moving (a video, GIF, animation or music is added): back to Auto, which makes a video.
+  const wasMoving = useRef(moving)
+  useEffect(() => {
+    if (moving && !wasMoving.current && project.output === 'photo') live((p) => ({ ...p, output: 'auto' }))
+    wasMoving.current = moving
+  }, [moving, project.output, live])
+  // Photo mode holds still on its frame.
+  useEffect(() => {
+    if (screen === 'edit' && mode === 'photo') {
+      player.pause()
+      player.seek(project.photoAt)
+    }
+  }, [screen, mode, project.photoAt, player])
 
   // ---- selection helpers ----
   const selLayer: Layer | undefined = selection?.kind === 'layer' ? project.layers.find((l) => l.id === selection.id) : undefined
@@ -357,7 +386,8 @@ export function App() {
             commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId, tree), aspect }))
             setScreen('edit')
             player.seek(0)
-            player.play() // Inside the tap, so sound is allowed to start.
+            // Inside the tap, so sound is allowed to start. A photo stays still.
+            if (outputMode(project) === 'video') player.play()
           }}
         />
       </MotionConfig>
@@ -499,7 +529,19 @@ export function App() {
       case 'add':
         return <AddSheet key="add" room={roomLeft(project)} onPick={onAdd} onClose={close} />
       case 'layout':
-        return <LayoutSheet key="layout" project={project} onChange={(p) => commit(() => p)} onClose={close} />
+        return (
+          <LayoutSheet
+            key="layout"
+            project={project}
+            onChange={(p) => commit(() => p)}
+            onClose={close}
+            onBigView={() => {
+              player.pause()
+              setPanel(null)
+              setScreen('pick')
+            }}
+          />
+        )
       case 'style':
         return <StyleSheet key="style" project={project} spec={surface!} onLive={setLive} onBegin={begin} onEnd={end} onChange={(p) => commit(() => p)} onClose={close} />
       case 'sound':
@@ -651,16 +693,11 @@ export function App() {
               <IconBtn label="New story" onClick={startOver}>
                 {Icon.close}
               </IconBtn>
-              <PlayControl player={player} open={timeline} onToggle={() => setTimeline((t) => !t)} />
-              <div className="spacer" />
-              {project.order.length > 1 && (
-                <IconBtn label={`Layout: ${layoutById(project.layoutId)?.name ?? ''}. Change`} onClick={() => {
-                  player.pause()
-                  setScreen('pick')
-                }}>
-                  {Icon.layout}
-                </IconBtn>
+              {(mode === 'video' || moving) && (
+                <PlayControl player={player} open={timeline} onToggle={() => setTimeline((t) => !t)} photoAt={mode === 'photo' ? project.photoAt : null} />
               )}
+              <div className="spacer" />
+              <ModeToggle mode={mode} auto={project.output === 'auto'} onToggle={toggleMode} />
               <IconBtn label="Layers" onClick={() => openPanel('layers')} on={panel === 'layers'} badge={project.layers.length || undefined}>
                 {Icon.layers}
               </IconBtn>
@@ -688,7 +725,16 @@ export function App() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {timeline && !clean && <Timeline key="timeline" player={player} onLength={() => openPanel('length')} lengthOpen={panel === 'length'} />}
+          {timeline && !clean && (mode === 'video' || moving) && (
+            <Timeline
+              key="timeline"
+              player={player}
+              onLength={() => openPanel('length')}
+              lengthOpen={panel === 'length'}
+              photoAt={mode === 'photo' ? project.photoAt : null}
+              onPhotoAt={(photoAt) => live((p) => ({ ...p, photoAt }))}
+            />
+          )}
         </AnimatePresence>
 
         <Stage
@@ -713,6 +759,7 @@ export function App() {
           onSurfaceTap={() => setClean((c) => !c)}
           allGutters={panel === 'layout'}
           showSound={panel === 'sound'}
+          showProgress={mode === 'video'}
           onToggleSound={(id) => commit((p) => updateItem(p, id, { soundOn: !p.items.find((m) => m.id === id)?.soundOn }))}
         />
 
@@ -742,7 +789,7 @@ export function App() {
         )}
         <AnimatePresence>
           {exporting && (
-            <ExportSheet key="export" project={project} startTime={player.time} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
+            <ExportSheet key="export" project={project} startMode={mode} startTime={mode === 'photo' ? project.photoAt : player.time} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
           )}
         </AnimatePresence>
         <Toast text={busy || toast} />
