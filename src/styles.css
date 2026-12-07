@@ -252,3 +252,4 @@ button:disabled { opacity: 0.35; cursor: default; }
 .big-btn.rec { background: #3a1c1d; color: #ff9a9d; }
 .rec-dot { width: 12px; height: 12px; border-radius: 999px; background: #e5484d; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
+.home .warn { color: #ff9a9d; max-width: 320px; font-size: 14px; margin: -8px 0 8px; }

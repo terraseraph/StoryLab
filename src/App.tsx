@@ -3,7 +3,7 @@ import { addItems, addText, bringTextForward, removeItem, removeText, replaceIte
 import { clearDraft, hasDraft, loadDraft, saveDraft } from './draft'
 import { Icon } from './icons'
 import { layoutById } from './layouts'
-import { importFile, release } from './media'
+import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
 import { emptyProject, MAX_ITEMS, type Project } from './model'
 import { Player } from './player'
 import { CropSheet, FiltersSheet, SoundSheet, StyleSheet } from './Panels'
@@ -74,7 +74,8 @@ export function App() {
       }
     }
     setBusy('')
-    if (failed.length) say(failed.join('\n'))
+    // One clear line instead of the same complaint per file.
+    if (failed.length) say(failed.some((f) => f.endsWith(INSECURE_MSG)) ? INSECURE_MSG : failed.join('\n'))
     return out
   }
 
@@ -165,6 +166,7 @@ export function App() {
         </div>
         <h1>StoryLab</h1>
         <p>Photos and videos in, one story video out.</p>
+        {!canDecodeVideo() && <p className="warn">{INSECURE_MSG}</p>}
         <button className="big-btn primary" onClick={add} disabled={!!busy}>
           {Icon.plus} Add photos & videos
         </button>

@@ -84,7 +84,12 @@ async function loadImage(id: string, blob: Blob): Promise<{ res: Resource; w: nu
   return { res, w, h }
 }
 
+/** Video decoding (WebCodecs) only exists on secure pages: https, or localhost. */
+export const canDecodeVideo = () => typeof VideoDecoder !== 'undefined'
+export const INSECURE_MSG = 'Videos need a secure (https) page. Open StoryLab from its https link to use video.'
+
 async function loadVideo(id: string, blob: Blob) {
+  if (!canDecodeVideo()) throw new Error(INSECURE_MSG)
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
   const video = await input.getPrimaryVideoTrack()
   if (!video) throw new Error('No video track in this file.')
