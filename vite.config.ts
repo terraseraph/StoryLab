@@ -37,4 +37,6 @@ export default defineConfig({
     }),
   ],
   worker: { format: 'es' },
+  // Dev on a phone over Tailscale Serve (HTTPS on *.ts.net), which WebCodecs and the mic need.
+  server: { allowedHosts: ['.ts.net'] },
 })
