@@ -6,11 +6,12 @@ import { layoutById } from './layouts'
 import { importFile, release } from './media'
 import { emptyProject, MAX_ITEMS, type Project } from './model'
 import { Player } from './player'
-import { ExportSheet, LayoutSheet, SoundSheet, StyleSheet, TextEditor, TrimSheet } from './Sheets'
+import { CropSheet, FiltersSheet, SoundSheet, StyleSheet } from './Panels'
+import { ExportSheet, LayoutSheet, TextEditor, TrimSheet } from './Sheets'
 import { Stage, type Selection } from './Stage'
 import { useHistory } from './useHistory'
 
-type Panel = 'layout' | 'style' | 'sound' | 'trim' | null
+type Panel = 'layout' | 'style' | 'sound' | 'trim' | 'filters' | 'crop' | null
 
 const ACCEPT = 'image/*,video/*,.heic,.heif'
 
@@ -192,6 +193,22 @@ export function App() {
 
   const openPanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p))
 
+  const deselect = () => {
+    setSelection(null)
+    setPanel((cur) => (cur === 'trim' || cur === 'crop' ? null : cur))
+  }
+
+  /** New text: a caption inside panel `slot` when given, else a title that steps down the canvas. */
+  const newText = (slot?: number) => {
+    begin()
+    const rect = slot !== undefined ? layoutById(project.layoutId)?.rects[slot] : undefined
+    const [p, id] = addText(project, rect)
+    live(() => p)
+    setPanel(null)
+    setSelection({ kind: 'text', id })
+    setEditingText(id)
+  }
+
   return (
     <div className="editor">
       <header className="topbar">
@@ -224,7 +241,7 @@ export function App() {
         selection={selection}
         onSelect={(s) => {
           setSelection(s)
-          if (panel === 'trim' && s?.kind !== 'slot') setPanel(null)
+          if ((panel === 'trim' || panel === 'crop') && s?.kind !== 'slot') setPanel(null)
         }}
         onEditText={(id) => {
           begin()
@@ -264,7 +281,40 @@ export function App() {
             onClose={() => setPanel(null)}
           />
         )}
-        {panel === 'sound' && <SoundSheet project={project} onChange={(p) => commit(() => p)} onClose={() => setPanel(null)} />}
+        {panel === 'sound' && (
+          <SoundSheet
+            project={project}
+            player={player}
+            onLive={(p) => live(() => p)}
+            onChange={(p) => commit(() => p)}
+            onBegin={begin}
+            onEnd={end}
+            onClose={() => setPanel(null)}
+            say={say}
+          />
+        )}
+        {panel === 'filters' && (
+          <FiltersSheet
+            key={slotItem?.id ?? 'story'}
+            project={project}
+            item={slotItem}
+            onLive={(p) => live(() => p)}
+            onChange={(p) => commit(() => p)}
+            onBegin={begin}
+            onEnd={end}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {panel === 'crop' && slotItem && (
+          <CropSheet
+            item={slotItem}
+            onLive={(patch) => live((p) => updateItem(p, slotItem.id, patch))}
+            onChange={(patch) => commit((p) => updateItem(p, slotItem.id, patch))}
+            onBegin={begin}
+            onEnd={end}
+            onClose={() => setPanel(null)}
+          />
+        )}
         {panel === 'trim' && slotItem?.kind === 'video' && (
           <TrimSheet
             item={slotItem}
@@ -278,6 +328,9 @@ export function App() {
 
         {selection?.kind === 'slot' && slotItem ? (
           <nav className="dock">
+            <Tool icon={Icon.back} label="Back" onClick={deselect} />
+            <Tool icon={Icon.crop} label="Crop" on={panel === 'crop'} onClick={() => openPanel('crop')} />
+            <Tool icon={Icon.filter} label="Filter" on={panel === 'filters'} onClick={() => openPanel('filters')} />
             {slotItem.kind === 'video' && (
               <Tool icon={Icon.trim} label="Trim" on={panel === 'trim'} onClick={() => openPanel('trim')} />
             )}
@@ -297,7 +350,7 @@ export function App() {
                 onClick={() => commit((p) => ({ ...p, audioFrom: p.audioFrom === slotItem.id ? null : slotItem.id }))}
               />
             )}
-            <Tool icon={Icon.reset} label="Refit" onClick={() => commit((p) => updateItem(p, slotItem.id, { zoom: 1, panX: 0, panY: 0 }))} />
+            <Tool icon={Icon.caption} label="Caption" onClick={() => newText(selection.index)} />
             <Tool icon={Icon.replace} label="Replace" onClick={() => replace(selection.index)} />
             <Tool
               icon={Icon.trash}
@@ -311,6 +364,7 @@ export function App() {
           </nav>
         ) : selection?.kind === 'text' ? (
           <nav className="dock">
+            <Tool icon={Icon.back} label="Back" onClick={deselect} />
             <Tool
               icon={Icon.text}
               label="Edit"
@@ -333,17 +387,8 @@ export function App() {
           <nav className="dock">
             <Tool icon={Icon.plus} label="Add" onClick={add} disabled={project.items.length >= MAX_ITEMS || !!busy} />
             <Tool icon={Icon.layout} label="Layout" on={panel === 'layout'} onClick={() => openPanel('layout')} />
-            <Tool
-              icon={Icon.text}
-              label="Text"
-              onClick={() => {
-                begin()
-                const [p, id] = addText(project)
-                live(() => p)
-                setSelection({ kind: 'text', id })
-                setEditingText(id)
-              }}
-            />
+            <Tool icon={Icon.filter} label="Filters" on={panel === 'filters'} onClick={() => openPanel('filters')} />
+            <Tool icon={Icon.text} label="Text" onClick={() => newText()} />
             <Tool icon={Icon.style} label="Style" on={panel === 'style'} onClick={() => openPanel('style')} />
             <Tool icon={Icon.sound} label="Sound" on={panel === 'sound'} onClick={() => openPanel('sound')} />
           </nav>

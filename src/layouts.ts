@@ -67,7 +67,8 @@ export function bestLayout(mediaAspects: number[], canvasAspect: number): Layout
   let best = options[0]
   let bestScore = Infinity
   options.forEach((l, i) => {
-    let score = i * 0.05 // Prefer earlier (simpler) layouts on a near tie.
+    // Prefer earlier (simpler) layouts on a near tie, and plain panels over overlapping ones unless clearly better.
+    let score = i * 0.05 + (l.id.startsWith('pip') ? 0.6 : 0)
     l.rects.forEach(([, , w, h], k) => {
       score += Math.abs(Math.log(((w / h) * canvasAspect) / mediaAspects[k]))
     })

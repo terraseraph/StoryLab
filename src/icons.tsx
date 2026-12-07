@@ -30,5 +30,12 @@ export const Icon = {
   download: <I><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M4 20h16" /></I>,
   front: <I><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" /><path d="M4 16V5.5A1.5 1.5 0 015.5 4H16" /></I>,
   check: <I><path d="M5 12.5l4.5 4.5L19 7" /></I>,
+  rotate: <I><path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.5" /><path d="M4 4v4.5h4.5" /></I>,
+  flip: <I><path d="M12 3v18" strokeDasharray="2 2.5" /><path d="M9 6L3 18h6zM15 6l6 12h-6z" /></I>,
+  music: <I><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></I>,
+  mic: <I><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21" /></I>,
+  filter: <I><circle cx="9" cy="9" r="5.5" /><circle cx="15" cy="9" r="5.5" /><circle cx="12" cy="14.5" r="5.5" /></I>,
+  crop: <I><path d="M6 2v14a2 2 0 002 2h14" /><path d="M2 6h14a2 2 0 012 2v14" /></I>,
+  caption: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M7 15h6M15 15h2M7 11.5h2M11 11.5h6" /></I>,
   film: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M3 15h18M8 4v5M16 4v5M8 15v5M16 15v5" /></I>,
 }

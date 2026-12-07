@@ -1,6 +1,6 @@
 // One drawing function for both the live preview and the export, so what you see is what you get.
 import { layoutById, slotRect } from './layouts'
-import type { MediaItem, Project, TextLayer } from './model'
+import { turned, type MediaItem, type Project, type TextLayer } from './model'
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -18,15 +18,30 @@ export function slotRects(p: Project, W: number, H: number) {
   return layout.rects.slice(0, p.order.length).map((r) => slotRect(r, W, H, p.gap * k))
 }
 
-/** Where a media item lands inside its slot (cover fit, then zoom and pan). */
-export function placeMedia(m: Pick<MediaItem, 'zoom' | 'panX' | 'panY'>, fw: number, fh: number, rect: number[]) {
+type Placeable = Pick<MediaItem, 'zoom' | 'panX' | 'panY' | 'fit' | 'rotate'>
+
+/**
+ * Where a media item lands inside its slot: fill (cover) or fit (contain), then zoom and pan. `fw`/`fh` are the
+ * frame's size before the item's own rotation; the returned box is in turned (on-screen) orientation.
+ */
+export function placeMedia(m: Placeable, fw: number, fh: number, rect: number[]) {
   const [rx, ry, rw, rh] = rect
-  const s = Math.max(rw / fw, rh / fh) * m.zoom
-  const dw = fw * s
-  const dh = fh * s
+  const q = m.rotate === 90 || m.rotate === 270
+  const tw = q ? fh : fw
+  const th = q ? fw : fh
+  const base = m.fit === 'contain' ? Math.min(rw / tw, rh / th) : Math.max(rw / tw, rh / th)
+  const s = base * m.zoom
+  const dw = tw * s
+  const dh = th * s
   const ox = dw - rw
   const oy = dh - rh
   return { dx: rx - (ox * (m.panX + 1)) / 2, dy: ry - (oy * (m.panY + 1)) / 2, dw, dh, ox, oy }
+}
+
+/** Overflow of an item in its slot, from its metadata size (for gestures, before a frame exists). */
+export function overflow(m: MediaItem, rect: number[]) {
+  const { w, h } = turned({ ...m, rotate: 0 })
+  return placeMedia(m, w, h, rect)
 }
 
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -98,12 +113,31 @@ export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Ma
     if (m && f) {
       const { dx, dy, dw, dh } = placeMedia(m, f.width, f.height, rect)
       ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(f.source, dx, dy, dw, dh)
+      if (!m.rotate && !m.flip) ctx.drawImage(f.source, dx, dy, dw, dh)
+      else {
+        // Rotate/flip about the box centre; the frame is drawn in its own orientation.
+        const q = m.rotate === 90 || m.rotate === 270
+        ctx.translate(dx + dw / 2, dy + dh / 2)
+        ctx.rotate((m.rotate * Math.PI) / 180)
+        if (m.flip) ctx.scale(q ? 1 : -1, q ? -1 : 1)
+        const w = q ? dh : dw
+        const h = q ? dw : dh
+        ctx.drawImage(f.source, -w / 2, -h / 2, w, h)
+      }
     } else {
       ctx.fillStyle = '#1c1c22'
       ctx.fillRect(rect[0], rect[1], rect[2], rect[3])
     }
     ctx.restore()
+    if (p.border > 0) {
+      const b = p.border * (W / 1080)
+      ctx.save()
+      roundRect(ctx, rect[0] + b / 2, rect[1] + b / 2, rect[2] - b, rect[3] - b, Math.max(0, radius - b / 2))
+      ctx.lineWidth = b
+      ctx.strokeStyle = p.borderColor
+      ctx.stroke()
+      ctx.restore()
+    }
   })
   for (const t of p.texts) drawText(ctx, t, W, H)
   ctx.restore()

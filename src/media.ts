@@ -4,7 +4,7 @@
 // wide, so nine 4K clips cost about as much as one. Decode size is re-chosen when the layout, zoom or output changes.
 import { ALL_FORMATS, BlobSource, CanvasSink, Input, type InputAudioTrack, type InputVideoTrack, type WrappedCanvas } from 'mediabunny'
 import type { HeicRequest, HeicResponse } from './heic-worker'
-import { newId, type MediaItem } from './model'
+import { ITEM_DEFAULTS, newId, turned, type MediaItem } from './model'
 import type { Frame } from './render'
 
 export interface Resource {
@@ -18,6 +18,11 @@ export interface Resource {
 
 const registry = new Map<string, Resource>()
 export const resource = (id: string) => registry.get(id)
+
+/** Music and voice files: only the bytes are kept here; audio.ts decodes them. */
+export function registerBlob(id: string, blob: Blob) {
+  registry.set(id, { blob })
+}
 
 export function release(id: string) {
   const r = registry.get(id)
@@ -101,7 +106,7 @@ async function loadVideo(id: string, blob: Blob) {
 
 export async function importFile(file: File): Promise<MediaItem> {
   const id = newId()
-  const base = { id, name: file.name, zoom: 1, panX: 0, panY: 0, end: 'freeze' as const }
+  const base = { ...ITEM_DEFAULTS, id, name: file.name, end: 'freeze' as const }
   if (file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) {
     const v = await loadVideo(id, file)
     return { ...base, kind: 'video', width: v.w, height: v.h, duration: v.duration, hasAudio: !!v.res.audio, trimStart: v.first, trimEnd: v.duration }
@@ -120,7 +125,9 @@ const STEPS = [160, 240, 320, 480, 640, 720, 960, 1080, 1280, 1440, 1920, 2160, 
 
 /** Width to decode a clip at so it just covers its slot (times zoom), never larger than the source. */
 export function decodeWidth(m: MediaItem, rect: number[], scale: number) {
-  const need = m.width * Math.max(rect[2] / m.width, rect[3] / m.height) * m.zoom * scale
+  const { w, h } = turned(m)
+  const fit = m.fit === 'contain' ? Math.min(rect[2] / w, rect[3] / h) : Math.max(rect[2] / w, rect[3] / h)
+  const need = m.width * fit * m.zoom * scale
   const step = STEPS.find((s) => s >= need) ?? need
   return Math.max(2, Math.round(Math.min(step, m.width) / 2) * 2)
 }

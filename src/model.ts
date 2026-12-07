@@ -28,6 +28,38 @@ export interface MediaItem {
   zoom: number
   panX: number
   panY: number
+  /** cover fills the slot (may crop), contain shows the whole frame. */
+  fit: 'cover' | 'contain'
+  /** Clockwise quarter turns on top of the file's own orientation. */
+  rotate: 0 | 90 | 180 | 270
+  flip: boolean
+  /** This panel's own look; null follows the story look. */
+  look: Look | null
+}
+
+export type LookPreset = 'none' | 'warm' | 'cool' | 'mono' | 'noir' | 'faded' | 'punch' | 'vintage' | 'comic' | 'pop'
+
+export interface Look {
+  preset: LookPreset
+  /** Strength of the preset, 0..1. */
+  amount: number
+  /** Manual adjustments on top, each -1..1. */
+  brightness: number
+  contrast: number
+  saturation: number
+  warmth: number
+}
+
+export const NO_LOOK: Look = { preset: 'none', amount: 1, brightness: 0, contrast: 0, saturation: 0, warmth: 0 }
+
+/** A music file or recorded voiceover. Plays from the start of the story. */
+export interface AudioClip {
+  id: string
+  name: string
+  duration: number
+  /** Where in the file to start, seconds. */
+  offset: number
+  volume: number
 }
 
 export type TextStyle = 'plain' | 'pill' | 'outline'
@@ -48,7 +80,7 @@ export interface TextLayer {
 }
 
 export interface Project {
-  v: 1
+  v: 2
   aspect: Aspect
   layoutId: string
   /** Gap between and around slots, in px at 1080 wide. */
@@ -64,6 +96,18 @@ export interface Project {
   audioFrom: string | null
   /** Length of a photo-only story, seconds. Stories with video follow the longest clip. */
   stillDuration: number
+  /** Story-wide look, applied to every panel without its own. */
+  look: Look
+  /** Panel outline, px at 1080 wide. */
+  border: number
+  borderColor: string
+  clipVolume: number
+  music: AudioClip | null
+  voice: AudioClip | null
+  /** Fade music in and out at the story's ends. */
+  musicFade: boolean
+  /** Lower music and clip sound while the voiceover plays. */
+  duck: boolean
 }
 
 export const MAX_ITEMS = 9
@@ -72,7 +116,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10)
 
 export function emptyProject(): Project {
   return {
-    v: 1,
+    v: 2,
     aspect: '9:16',
     layoutId: '',
     gap: 0,
@@ -83,8 +127,28 @@ export function emptyProject(): Project {
     texts: [],
     audioFrom: null,
     stillDuration: 5,
+    look: NO_LOOK,
+    border: 0,
+    borderColor: '#111111',
+    clipVolume: 1,
+    music: null,
+    voice: null,
+    musicFade: true,
+    duck: true,
   }
 }
+
+export const ITEM_DEFAULTS = { zoom: 1, panX: 0, panY: 0, fit: 'cover', rotate: 0, flip: false, look: null } as const
+
+/** Bring an older saved project up to the current shape. */
+export function normalize(p: Project): Project {
+  const base = emptyProject()
+  return { ...base, ...p, v: 2, items: p.items.map((m) => ({ ...ITEM_DEFAULTS, ...m })) }
+}
+
+/** Display size after the item's own rotation. */
+export const turned = (m: Pick<MediaItem, 'width' | 'height' | 'rotate'>) =>
+  m.rotate === 90 || m.rotate === 270 ? { w: m.height, h: m.width } : { w: m.width, h: m.height }
 
 export const clipLength = (m: MediaItem) => Math.max(0.1, m.trimEnd - m.trimStart)
 

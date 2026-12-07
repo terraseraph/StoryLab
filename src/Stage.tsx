@@ -1,6 +1,6 @@
 // The canvas and its gestures: tap to select, drag to reframe or move, pinch to zoom / scale and twist to rotate,
 // long-press a slot and drag it onto another to swap.
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
 import { ASPECTS, type MediaItem, type Project, type TextLayer } from './model'
 import type { Player } from './player'
 import { placeMedia, slotRects, textBox } from './render'
@@ -191,8 +191,9 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
         if (!rect) return
         const { ox, oy } = placeMedia(item, item.width, item.height, rect)
         const clamp = (v: number) => Math.max(-1, Math.min(1, v))
-        const panX = ox > 0.5 ? clamp(item.panX - (2 * dx) / ox) : item.panX
-        const panY = oy > 0.5 ? clamp(item.panY - (2 * dy) / oy) : item.panY
+        // Works for fill (image overflows the tile) and fit (image smaller than the tile) alike.
+        const panX = Math.abs(ox) > 0.5 ? clamp(item.panX - (2 * dx) / ox) : item.panX
+        const panY = Math.abs(oy) > 0.5 ? clamp(item.panY - (2 * dy) / oy) : item.panY
         live((p) => ({ ...p, items: p.items.map((m) => (m.id === item.id ? { ...m, panX, panY } : m)) }))
       }
       return
@@ -256,6 +257,18 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
     }
   }
 
+  // Desktop: the wheel zooms the tile under the pointer.
+  const onWheel = (e: WheelEvent) => {
+    const p = projectRef.current
+    const i = slotAt(p, toStory(e))
+    if (i === null) return
+    const id = p.order[i]
+    const k = Math.exp(-e.deltaY * 0.0015)
+    begin()
+    live((q) => ({ ...q, items: q.items.map((m) => (m.id === id ? { ...m, zoom: Math.max(1, Math.min(6, m.zoom * k)) } : m)) }))
+    end()
+  }
+
   // ---- overlays (selection ring, swap target, snap guides) in CSS pixels ----
   const k = size.w / W
   const rects = slotRects(project, W, H)
@@ -290,6 +303,7 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
           onPointerUp={onUp}
           onPointerCancel={onUp}
           onContextMenu={(e) => e.preventDefault()}
+          onWheel={onWheel}
         />
         {selection?.kind === 'slot' && !swap && ring(selection.index, 'ring')}
         {swap && ring(swap.from, 'ring lifting')}

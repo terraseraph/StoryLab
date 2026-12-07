@@ -62,8 +62,23 @@ export const updateItem = (p: Project, id: string, patch: Partial<MediaItem>): P
 
 export const setAspect = (p: Project, aspect: Aspect): Project => ({ ...p, aspect })
 
-export function addText(p: Project): [Project, string] {
-  const t: TextLayer = { id: newId(), text: '', x: 0.5, y: 0.42, scale: 1, rotation: 0, color: '#ffffff', style: 'plain', font: 'sans' }
+/**
+ * A new text layer. With `at` (a panel's rect as fractions) it lands as a caption near that panel's bottom;
+ * otherwise it steps down the canvas so several new texts don't pile up.
+ */
+export function addText(p: Project, at?: [number, number, number, number]): [Project, string] {
+  const n = p.texts.length
+  const pos = at ? { x: at[0] + at[2] / 2, y: at[1] + at[3] * 0.82 } : { x: 0.5, y: 0.3 + ((n * 0.12) % 0.48) }
+  const t: TextLayer = {
+    id: newId(),
+    text: '',
+    ...pos,
+    scale: at ? 0.7 : 1,
+    rotation: 0,
+    color: '#ffffff',
+    style: at ? 'pill' : 'plain',
+    font: 'sans',
+  }
   return [{ ...p, texts: [...p.texts, t] }, t.id]
 }
 

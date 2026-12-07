@@ -1,7 +1,6 @@
 // Render the story frame by frame and encode one MP4 on the device. H.264 through WebCodecs; AAC through WebCodecs
 // or, where the browser can't encode AAC (Safari, Firefox), a lazily loaded WebAssembly encoder.
 import {
-  AudioBufferSink,
   AudioBufferSource,
   BufferTarget,
   canEncodeAudio,
@@ -13,8 +12,8 @@ import {
   QUALITY_MEDIUM,
 } from 'mediabunny'
 import { Compositor } from './compositor'
-import { resource } from './media'
-import { ASPECTS, clipLength, itemById, storyDuration, type Project } from './model'
+import { hasSound, renderMix } from './audio'
+import { ASPECTS, storyDuration, type Project } from './model'
 import { drawStory } from './render'
 
 export type ExportQuality = '1080p' | '720p'
@@ -47,25 +46,11 @@ function slice(buf: AudioBuffer, from: number, to: number): AudioBuffer {
   return out
 }
 
-async function writeAudio(p: Project, src: AudioBufferSource, total: number, signal: AbortSignal) {
-  const m = p.audioFrom ? itemById(p, p.audioFrom) : undefined
-  const track = m && resource(m.id)?.audio
-  if (!m || !track) return
-  const sink = new AudioBufferSink(track)
-  const len = clipLength(m)
-  let written = 0
-  // One pass of the trimmed clip, repeated if the clip loops, cut at the end of the story.
-  while (written < total - 0.01) {
-    for await (const { buffer, timestamp } of sink.buffers(m.trimStart, m.trimEnd)) {
-      if (signal.aborted) throw new ExportCancelled()
-      const start = Math.max(0, m.trimStart - timestamp)
-      const end = Math.min(buffer.duration, m.trimEnd - timestamp, start + (total - written))
-      if (end <= start) continue
-      await src.add(slice(buffer, start, end))
-      written += end - start
-      if (written >= total - 0.001) break
-    }
-    if (m.end !== 'loop' || len <= 0.05) break
+async function writeAudio(mix: AudioBuffer, src: AudioBufferSource, signal: AbortSignal) {
+  // Feed the encoder one second at a time.
+  for (let t = 0; t < mix.duration; t += 1) {
+    if (signal.aborted) throw new ExportCancelled()
+    await src.add(slice(mix, t, Math.min(mix.duration, t + 1)))
   }
 }
 
@@ -80,8 +65,8 @@ export async function exportStory(
     throw new Error(`This browser can't encode ${W}×${H} video. Try 720p.`)
   }
   const duration = storyDuration(project)
-  const audioItem = project.audioFrom ? itemById(project, project.audioFrom) : undefined
-  const withAudio = !!audioItem && !!resource(audioItem.id)?.audio
+  const mix = hasSound(project) ? await renderMix(project) : null
+  const withAudio = !!mix
   if (withAudio) await ensureAac()
 
   const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H })
@@ -96,7 +81,7 @@ export async function exportStory(
   const comp = new Compositor()
   try {
     await output.start()
-    if (audio) await writeAudio(project, audio, duration, signal)
+    if (audio && mix) await writeAudio(mix, audio, signal)
     comp.sync(project, W, H, 1)
     const frames = Math.max(1, Math.round(duration * FPS))
     for (let i = 0; i < frames; i++) {

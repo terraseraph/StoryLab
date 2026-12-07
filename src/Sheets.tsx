@@ -1,4 +1,5 @@
 import { CanvasSink } from 'mediabunny'
+import { hasSound } from './audio'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { canShareFiles, ExportCancelled, exportStory, outputSize, saveFile, shareFile, type ExportQuality } from './export'
 import { Icon } from './icons'
@@ -75,99 +76,6 @@ export function LayoutSheet({ project, onChange, onClose }: { project: Project; 
         ))}
       </div>
       {project.order.length > 1 && <p className="hint">Hold a tile and drag it onto another to swap them.</p>}
-    </Sheet>
-  )
-}
-
-const BACKGROUNDS = ['#0b0b0f', '#ffffff', '#f4efe6', '#f2b134', '#ff6b9a', '#5ba7f7', '#3dd68c', '#2b2140', '#7a1f2b']
-
-export function StyleSheet({ project, onLive, onBegin, onEnd, onChange, onClose }: {
-  project: Project
-  onLive: (p: Project) => void
-  onBegin: () => void
-  onEnd: () => void
-  onChange: (p: Project) => void
-  onClose: () => void
-}) {
-  const hasVideo = project.items.some((m) => m.kind === 'video')
-  const slider = (label: string, key: 'gap' | 'radius', max: number) => (
-    <label className="slider">
-      <span>{label}</span>
-      <input
-        type="range"
-        min={0}
-        max={max}
-        value={project[key]}
-        onPointerDown={onBegin}
-        onPointerUp={onEnd}
-        onKeyUp={onEnd}
-        onChange={(e) => onLive({ ...project, [key]: Number(e.target.value) })}
-      />
-      <output>{project[key]}</output>
-    </label>
-  )
-  return (
-    <Sheet title="Style" onClose={onClose}>
-      <div className="swatches">
-        {BACKGROUNDS.map((c) => (
-          <button
-            key={c}
-            className={`swatch ${project.background === c ? 'on' : ''}`}
-            style={{ background: c }}
-            aria-label={`Background ${c}`}
-            onClick={() => onChange({ ...project, background: c })}
-          />
-        ))}
-        <label className="swatch custom" aria-label="Custom background">
-          <input type="color" value={project.background} onChange={(e) => onLive({ ...project, background: e.target.value })} onBlur={onEnd} onFocus={onBegin} />
-        </label>
-      </div>
-      {slider('Spacing', 'gap', 60)}
-      {slider('Corners', 'radius', 80)}
-      {!hasVideo && (
-        <div className="chips">
-          <span className="chip-label">Length</span>
-          {[3, 5, 8, 10, 15].map((s) => (
-            <button key={s} className={`chip ${project.stillDuration === s ? 'on' : ''}`} onClick={() => onChange({ ...project, stillDuration: s })}>
-              {s}s
-            </button>
-          ))}
-        </div>
-      )}
-    </Sheet>
-  )
-}
-
-function Thumb({ item }: { item: MediaItem }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const t = resource(item.id)?.thumb
-    const c = ref.current
-    if (!t || !c) return
-    const ctx = c.getContext('2d')!
-    const s = Math.max(c.width / t.width, c.height / t.height)
-    ctx.drawImage(t, (c.width - t.width * s) / 2, (c.height - t.height * s) / 2, t.width * s, t.height * s)
-  }, [item.id])
-  return <canvas ref={ref} className="mini-thumb" width={88} height={88} />
-}
-
-export function SoundSheet({ project, onChange, onClose }: { project: Project; onChange: (p: Project) => void; onClose: () => void }) {
-  const withSound = project.items.filter((m) => m.hasAudio)
-  return (
-    <Sheet title="Sound" onClose={onClose}>
-      <div className="list">
-        <button className={`row ${project.audioFrom === null ? 'on' : ''}`} onClick={() => onChange({ ...project, audioFrom: null })}>
-          <span className="row-icon">{Icon.mute}</span>
-          <span>No sound</span>
-        </button>
-        {withSound.map((m) => (
-          <button key={m.id} className={`row ${project.audioFrom === m.id ? 'on' : ''}`} onClick={() => onChange({ ...project, audioFrom: m.id })}>
-            <Thumb item={m} />
-            <span>Sound from clip {project.order.indexOf(m.id) + 1}</span>
-          </button>
-        ))}
-        {!withSound.length && <p className="hint">None of these clips has sound.</p>}
-      </div>
     </Sheet>
   )
 }
@@ -389,7 +297,7 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
           </div>
           <p className="hint center">
             {w}×{h} · 30 fps · {storyDuration(project).toFixed(1)}s · MP4
-            {project.audioFrom ? ' with sound' : ', silent'}
+            {hasSound(project) ? ' with sound' : ', silent'}
           </p>
           {state.kind === 'running' ? (
             <>
