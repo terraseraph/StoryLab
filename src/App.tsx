@@ -37,6 +37,7 @@ import { panelFractions } from './render'
 import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
 import { filterParams, styleParams } from './specs'
 import { Stage, type Selection } from './Stage'
+import { InstallCard } from './InstallCard'
 import { useHistory } from './useHistory'
 
 type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'speed' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | 'stickers' | 'animate' | 'scolor' | null
@@ -339,6 +340,7 @@ export function App() {
               </motion.div>
             ) : null,
           )}
+          <InstallCard />
           <Toast text={busy || toast} />
         </div>
       </MotionConfig>

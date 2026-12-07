@@ -557,3 +557,18 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .progress-line { padding-top: 6px; height: 20px; }
 .topbar .pp-time { white-space: nowrap; }
 @media (max-width: 430px) { .topbar .pp-of { display: none; } }
+
+/* ---------- install ---------- */
+.install-card { display: flex; align-items: center; gap: 12px; width: min(320px, 100%); margin-top: 18px; padding: 10px 12px 10px 10px; border-radius: 18px; background: var(--panel); box-shadow: inset 0 0 0 1.5px rgba(242, 177, 52, 0.35); text-align: left; }
+.install-card img { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+.ic-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.ic-text b { font-size: 15px; }
+.ic-text span { font-size: 12.5px; color: var(--faint); line-height: 1.3; }
+.ic-go { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
+.ic-go svg { width: 18px; height: 18px; }
+.install-steps-bg { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, 0.6); padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); }
+.install-steps { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 22px; background: var(--panel); text-align: left; }
+.install-steps b { font-size: 17px; }
+.install-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--muted); }
+.kbd { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 8px; background: var(--panel-3); color: var(--text); font-weight: 650; vertical-align: middle; }
+.kbd svg { width: 16px; height: 16px; }
