@@ -165,7 +165,7 @@ export function CropSheet({ item, onLive, onChange, onBegin, onEnd, onClose }: E
   )
 }
 
-const FRAME_PRESETS: { label: string; p: Partial<Project> }[] = [
+export const FRAME_PRESETS: { label: string; p: Partial<Project> }[] = [
   { label: 'Clean', p: { gap: 0, radius: 0, border: 0, background: '#0b0b0f' } },
   { label: 'Comic', p: { gap: 26, radius: 0, border: 8, borderColor: '#111111', background: '#ffffff' } },
   { label: 'Gallery', p: { gap: 40, radius: 0, border: 0, background: '#f4efe6' } },

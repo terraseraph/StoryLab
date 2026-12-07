@@ -382,8 +382,8 @@ export function App() {
         <LayoutPicker
           project={project}
           onClose={() => setScreen('edit')}
-          onPick={(layoutId, aspect, floating, tree) => {
-            commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId, tree), aspect }))
+          onPick={(layoutId, aspect, floating, tree, style) => {
+            commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId, tree), aspect, ...(style ?? {}) }))
             setScreen('edit')
             player.seek(0)
             // Inside the tap, so sound is allowed to start. A photo stays still.

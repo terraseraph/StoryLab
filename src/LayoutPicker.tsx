@@ -10,6 +10,7 @@ import { bestLayout, layoutById, layoutsFor, layoutTree } from './layouts'
 import { resource } from './media'
 import { ASPECTS, turned, type Aspect, type MediaItem, type Project } from './model'
 import { Player } from './player'
+import { FRAME_PRESETS } from './Panels'
 import { cssFill } from './render'
 import type { Node } from './split'
 import { SPRING, StoryThumb } from './Sheets'
@@ -76,14 +77,17 @@ function MediaChip({ item, floating, onToggle }: { item: MediaItem; floating: bo
 
 export function LayoutPicker({ project, onPick, onClose }: {
   project: Project
-  onPick: (layoutId: string, aspect: Aspect, floating: string[], tree: Node | null) => void
+  onPick: (layoutId: string, aspect: Aspect, floating: string[], tree: Node | null, style: Partial<Project> | null) => void
   onClose: () => void
 }) {
   const [aspect, setAspect] = useState<Aspect>(project.aspect)
   const [floating, setFloating] = useState<string[]>([])
   const [W, H] = ASPECTS[aspect]
   // The story as it would be with the chosen items floated (still without a layout).
-  const base = useMemo(() => floatItems({ ...project, aspect }, floating), [project, aspect, floating])
+  // A frame style tried on here (null = keep the story's own).
+  const [style, setStyle] = useState<string | null>(null)
+  const preset = FRAME_PRESETS.find((f) => f.label === style)
+  const base = useMemo(() => floatItems({ ...project, aspect, ...(preset?.p ?? {}) }, floating), [project, aspect, floating, preset])
   const n = base.order.length
   const suggested = useMemo(() => {
     if (!n) return ''
@@ -115,7 +119,7 @@ export function LayoutPicker({ project, onPick, onClose }: {
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [])
-  const cardW = Math.round(Math.min(box.w * 0.62, ((box.h - 390) * W) / H))
+  const cardW = Math.round(Math.min(box.w * 0.62, ((box.h - 440) * W) / H))
   const step = cardW + 16
 
   useEffect(() => {
@@ -139,7 +143,7 @@ export function LayoutPicker({ project, onPick, onClose }: {
     navigator.vibrate?.(6)
     setFloating((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]))
   }
-  const use = () => pick && onPick(pick.id, aspect, floating, tree)
+  const use = () => pick && onPick(pick.id, aspect, floating, tree, preset?.p ?? null)
 
   return (
     <motion.div className="picker" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -198,6 +202,32 @@ export function LayoutPicker({ project, onPick, onClose }: {
             {layouts.map((l, i) => (
               <motion.span key={l.id} className="dot" animate={{ width: i === active ? 18 : 6, opacity: i === active ? 1 : 0.4 }} transition={SPRING} />
             ))}
+          </div>
+        )}
+        {n > 0 && (
+          <div className="picker-styles" role="group" aria-label="Frame style">
+            <span className="ps-label">Style</span>
+            {FRAME_PRESETS.map((f, i) => {
+              const on = style === f.label
+              return (
+                <motion.button
+                  key={f.label}
+                  className={`ps-chip ${on ? 'on' : ''}`}
+                  onClick={() => {
+                    navigator.vibrate?.(5)
+                    setStyle(on ? null : f.label)
+                  }}
+                  aria-pressed={on}
+                  whileTap={{ scale: 0.9 }}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...SPRING, delay: 0.1 + i * 0.03 }}
+                >
+                  <StoryThumb project={{ ...project, aspect, ...f.p, layoutId: pick?.id ?? project.layoutId, tree: null, layers: [] }} width={16} />
+                  {f.label}
+                </motion.button>
+              )
+            })}
           </div>
         )}
         {pick?.id && <p className="picker-media-hint">Drag a divider to resize · tap it, then drag its ends to tilt</p>}
