@@ -71,8 +71,10 @@ export interface AudioClip {
   volume: number
 }
 
-export type TextStyle = 'plain' | 'pill' | 'outline'
-export type TextFont = 'sans' | 'serif' | 'mono' | 'round'
+export type TextStyle = 'plain' | 'pill' | 'box' | 'outline' | 'neon' | 'shadow' | 'gradient'
+export type TextFont = 'sans' | 'serif' | 'mono' | 'round' | 'display' | 'hand' | 'type'
+/** How a text or sticker comes in (each time the story starts) or keeps moving. */
+export type Anim = 'none' | 'pop' | 'fade' | 'slide' | 'type' | 'wiggle' | 'pulse' | 'bounce'
 
 interface LayerBase {
   id: string
@@ -93,6 +95,21 @@ export interface TextLayer extends LayerBase {
   color: string
   style: TextStyle
   font: TextFont
+  align?: 'left' | 'center' | 'right'
+  anim?: Anim
+}
+
+/** Emoji, icons, tags (location, mention…) and comic speech bubbles. */
+export interface StickerLayer extends LayerBase {
+  type: 'sticker'
+  kind: 'emoji' | 'icon' | 'tag' | 'bubble'
+  /** The emoji, the icon's key, or a tag's / bubble's text. */
+  value: string
+  /** For tags: which icon leads it. For bubbles: speech, thought or shout. */
+  variant?: string
+  scale: number
+  color: string
+  anim?: Anim
 }
 
 /** A free-floating photo, GIF, video or colour block on top of the layout. */
@@ -104,7 +121,7 @@ export interface MediaLayer extends LayerBase {
   opacity: number
 }
 
-export type Layer = TextLayer | MediaLayer
+export type Layer = TextLayer | MediaLayer | StickerLayer
 
 export interface Project {
   v: 3

@@ -2,6 +2,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   addFloating,
+  addSticker,
   floatItems,
   addItems,
   addText,
@@ -19,6 +20,7 @@ import {
   updateLayer,
 } from './actions'
 import { AddSheet, type AddKind } from './AddSheet'
+import { AnimateSheet, StickerColorSheet, StickerSheet, StickerTextEditor } from './StickerSheets'
 import { ParamPicker, type Param, type SurfaceSpec } from './AdjustSurface'
 import { clearDraft, hasDraft, loadDraft, saveDraft } from './draft'
 import { Icon } from './icons'
@@ -36,7 +38,7 @@ import { filterParams, styleParams } from './specs'
 import { Stage, type Selection } from './Stage'
 import { useHistory } from './useHistory'
 
-type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'speed' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | null
+type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'speed' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | 'stickers' | 'animate' | 'scolor' | null
 type Screen = 'home' | 'pick' | 'edit'
 
 const ACCEPT = 'image/*,video/*,.heic,.heif,.gif,.webp'
@@ -60,6 +62,7 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [editingText, setEditingText] = useState<string | null>(null)
+  const [editingSticker, setEditingSticker] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [clean, setClean] = useState(false)
   const [busy, setBusy] = useState('')
@@ -239,8 +242,8 @@ export function App() {
         key: 'size',
         label: 'Size',
         value: Math.round(selLayer.scale * 100),
-        min: selLayer.type === 'text' ? 30 : 5,
-        max: selLayer.type === 'text' ? 600 : 200,
+        min: selLayer.type === 'media' ? 5 : 20,
+        max: selLayer.type === 'media' ? 200 : 600,
         reset: 100,
         fmt: (v) => `${v}%`,
         onChange: (v) => set({ scale: v / 100 }),
@@ -265,7 +268,7 @@ export function App() {
   useEffect(() => {
     if (screen !== 'edit') return
     const onKey = (e: KeyboardEvent) => {
-      if (editingText || (e.target as HTMLElement).closest('input, textarea')) return
+      if (editingText || editingSticker || (e.target as HTMLElement).closest('input, textarea')) return
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault()
@@ -352,6 +355,7 @@ export function App() {
   }
 
   const textLayer = editingText ? project.layers.find((l): l is Extract<Layer, { type: 'text' }> => l.id === editingText && l.type === 'text') : undefined
+  const stickerLayer = editingSticker ? project.layers.find((l): l is Extract<Layer, { type: 'sticker' }> => l.id === editingSticker && l.type === 'sticker') : undefined
   const doneText = () => {
     if (textLayer && !textLayer.text.trim()) {
       live((p) => removeLayer(p, textLayer.id))
@@ -368,6 +372,7 @@ export function App() {
     D('layout', Icon.layout, 'Layout', () => openPanel('layout'), { opens: true, disabled: project.order.length === 0 }),
     D('filters', Icon.filter, 'Filters', () => openPanel('filters'), { opens: true, color: HUE.filter }),
     D('text', Icon.text, 'Text', () => newText(), { color: HUE.layer }),
+    D('stickers', Icon.emoji, 'Stickers', () => openPanel('stickers'), { opens: true, color: HUE.layer }),
     D('style', Icon.style, 'Style', () => openPanel('style'), { opens: true, color: HUE.style }),
     D('sound', Icon.sound, 'Sound', () => openPanel('sound'), { opens: true, color: HUE.sound }),
   ]
@@ -424,6 +429,34 @@ export function App() {
         }, { color: HUE.danger }),
       ].filter(Boolean) as ToolDef[],
     }
+  } else if (selLayer?.type === 'sticker') {
+    const st = selLayer
+    const wordy = st.kind === 'tag' || st.kind === 'bubble'
+    ctx = {
+      id: `sticker-${st.id}`,
+      label: st.kind === 'emoji' ? `Sticker ${st.value}` : st.kind === 'icon' ? 'Icon sticker' : st.kind === 'tag' ? 'Tag' : 'Speech bubble',
+      color: HUE.layer,
+      tools: [
+        wordy &&
+          D('edit', Icon.text, 'Edit', () => {
+            begin()
+            setEditingSticker(st.id)
+          }),
+        D('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), { opens: true }),
+        D('animate', Icon.motion, 'Animate', () => openPanel('animate'), { opens: true, on: !!st.anim && st.anim !== 'none' }),
+        st.kind !== 'emoji' && D('scolor', Icon.palette, 'Colour', () => openPanel('scolor'), { opens: true }),
+        D('dup', Icon.duplicate, 'Duplicate', () => {
+          const [p, id] = duplicateLayer(project, st.id)
+          commit(() => p)
+          setSelection({ kind: 'layer', id })
+        }),
+        D('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, st.id))),
+        D('delete', Icon.trash, 'Delete', () => {
+          commit((p) => removeLayer(p, st.id))
+          setSelection(null)
+        }, { color: HUE.danger }),
+      ].filter(Boolean) as ToolDef[],
+    }
   } else if (selLayer?.type === 'text') {
     ctx = {
       id: `text-${selLayer.id}`,
@@ -435,6 +468,7 @@ export function App() {
           setEditingText(selLayer.id)
         }),
         D('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), { opens: true }),
+        D('animate', Icon.motion, 'Animate', () => openPanel('animate'), { opens: true, on: !!selLayer.anim && selLayer.anim !== 'none' }),
         D('dup', Icon.duplicate, 'Duplicate', () => {
           const [p, id] = duplicateLayer(project, selLayer.id)
           commit(() => p)
@@ -501,6 +535,39 @@ export function App() {
         return selItem?.kind === 'video' ? (
           <TrimSheet key="trim" item={selItem} player={player} onLive={(patch) => live((p) => updateItem(p, selItem.id, patch))} onBegin={begin} onEnd={end} onClose={close} />
         ) : null
+      case 'stickers':
+        return (
+          <StickerSheet
+            key="stickers"
+            onAdd={(s) => {
+              const [p, id] = addSticker(project, s)
+              commit(() => p)
+              setPanel(null)
+              setSelection({ kind: 'layer', id })
+              if (s.kind === 'bubble' || s.kind === 'tag') {
+                begin()
+                setEditingSticker(id)
+              }
+            }}
+            onClose={close}
+          />
+        )
+      case 'animate':
+        return selLayer && selLayer.type !== 'media' ? (
+          <AnimateSheet
+            key="animate"
+            anim={selLayer.anim}
+            onChange={(anim) => {
+              commit((p) => updateLayer(p, selLayer.id, { anim }))
+              // Replay from the start so the entrance shows.
+              player.seek(0)
+              player.play()
+            }}
+            onClose={close}
+          />
+        ) : null
+      case 'scolor':
+        return selLayer?.type === 'sticker' ? <StickerColorSheet key="scolor" color={selLayer.color} onChange={(color) => commit((p) => updateLayer(p, selLayer.id, { color }))} onClose={close} /> : null
       case 'speed':
         return selItem?.kind === 'video' ? <SpeedSheet key="speed" item={selItem} onChange={(speed) => commit((p) => updateItem(p, selItem.id, { speed }))} onClose={close} /> : null
       case 'length':
@@ -542,6 +609,9 @@ export function App() {
     speed: { label: 'Speed', color: HUE.panel, pick: selItem && selItem.speed !== 1 ? `${selItem.speed}×` : 'Speed' },
     color: { label: 'Colour', color: ctx?.color ?? HUE.panel, pick: 'Colour' },
     adjust: { label: 'Adjust', color: HUE.layer, pick: 'Adjust' },
+    stickers: { label: 'Stickers', color: HUE.layer, pick: 'Stickers' },
+    animate: { label: 'Animate', color: HUE.layer, pick: 'Animate' },
+    scolor: { label: 'Colour', color: HUE.layer, pick: 'Colour' },
     length: { label: 'Story length', color: HUE.story },
     layers: { label: 'Layers', color: HUE.story },
   }
@@ -606,11 +676,12 @@ export function App() {
             setSelection(s)
             setClean(false)
             // A new selection keeps panels that still apply to it; the rest close.
-            setPanel((cur) => (s ? (cur && ['filters', 'crop', 'trim', 'speed', 'color', 'adjust', 'layers'].includes(cur) ? cur : null) : cur && ['trim', 'speed', 'crop', 'color', 'adjust', 'add'].includes(cur) ? null : cur))
+            setPanel((cur) => (s ? (cur && ['filters', 'crop', 'trim', 'speed', 'color', 'adjust', 'animate', 'scolor', 'layers'].includes(cur) ? cur : null) : cur && ['trim', 'speed', 'crop', 'color', 'adjust', 'animate', 'scolor', 'add', 'stickers'].includes(cur) ? null : cur))
           }}
           onEditText={(id) => {
             begin()
-            setEditingText(id)
+            if (project.layers.find((l) => l.id === id)?.type === 'sticker') setEditingSticker(id)
+            else setEditingText(id)
           }}
           begin={begin}
           live={live}
@@ -634,6 +705,20 @@ export function App() {
         </AnimatePresence>
 
         {textLayer && <TextEditor layer={textLayer} onChange={(patch) => live((p) => updateLayer(p, textLayer.id, patch))} onDone={doneText} />}
+        {stickerLayer && (
+          <StickerTextEditor
+            layer={stickerLayer}
+            onChange={(value) => live((p) => updateLayer(p, stickerLayer.id, { value }))}
+            onDone={() => {
+              if (!stickerLayer.value.trim()) {
+                live((p) => removeLayer(p, stickerLayer.id))
+                setSelection(null)
+              }
+              end()
+              setEditingSticker(null)
+            }}
+          />
+        )}
         <AnimatePresence>
           {exporting && (
             <ExportSheet key="export" project={project} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />

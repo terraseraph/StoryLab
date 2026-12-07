@@ -231,7 +231,7 @@ export function Stage(props: Props) {
       const base = s.layer
       const rot = base.rotation + Math.atan2(b.y - a.y, b.x - a.x) - s.angle
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-      const max = base.type === 'text' ? 6 : 2
+      const max = base.type === 'media' ? 2 : 6
       const scale = Math.max(0.05, Math.min(max, base.scale * k))
       // Snap to level within ~4°.
       const snapped = Math.abs(((rot + Math.PI) % (Math.PI * 2)) - Math.PI) < 0.07 ? 0 : rot
@@ -274,7 +274,7 @@ export function Stage(props: Props) {
       if (!t) onSelect(null)
       else if (t.kind === 'layer') {
         const l = projectRef.current.layers.find((x) => x.id === t.id)
-        if (selection?.kind === 'layer' && selection.id === t.id && l?.type === 'text') onEditText(t.id)
+        if (selection?.kind === 'layer' && selection.id === t.id && (l?.type === 'text' || (l?.type === 'sticker' && (l.kind === 'tag' || l.kind === 'bubble')))) onEditText(t.id)
         else onSelect({ kind: 'layer', id: t.id })
       } else onSelect(selection?.kind === 'slot' && selection.index === t.index ? null : { kind: 'slot', index: t.index })
     }

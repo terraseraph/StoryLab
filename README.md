@@ -44,10 +44,14 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Adjust like ShotLab** | With Filters, Style or Adjust open, the story is the slider. Slide sideways to change the value, up or down to switch setting, with a haptic tick each step and a firm one at zero. Tap the story to hide the controls. The panel shows one setting at a time with a big thumb slider. |
 | **Crop & position** | Per panel: Fill or Fit, zoom 100–600 %, left/right and up/down, rotate 90°, flip, reset. |
 | **Filters** | 9 looks (Warm, Cool, Punch, Faded, Vintage, Mono, Noir, Comic, Pop) with strength, plus brightness, contrast, saturation and warmth. For the whole story or one item. Previews use your own media. Text and frames are never filtered. |
-| **Text** | Four fonts, plain/label/outline styles, eight colours. Drag, pinch, twist; snaps to the centre lines and to level. *Caption* drops a label inside the selected panel. |
+| **Text** | Seven fonts (Bold, Poster, Serif, Hand, Round, Typewriter, Mono), seven styles (Plain, Label, Blocks, Outline, Neon, Shadow, Gradient), alignment and ten colours. Drag, pinch, twist; snaps to the centre lines and to level. *Caption* drops a label inside the selected panel. |
+| **Animation** | Text and stickers can Pop, Fade, Slide up or Typewriter in (replayed each time the story starts), or keep Wiggling, Pulsing or Bouncing. Rendered into the export. |
+| **Stickers** | Emoji, original icons (heart, star, sparkle, burst, bolt, flame, crown, pin, music, sun, moon, arrow…), tags (location, mention, hashtag, song, time) and comic bubbles (speech, thought, shout) with your words. |
 | **Style** | Frame presets previewed on your story (Clean, Comic, Gallery, Soft, Sticker), colour or gradient background, spacing, corners, panel border width and colour. |
 | **Length** | Auto (the longest clip) or any length from 1 to 60 s: tap the time next to the scrubber, or set it on the export screen. Shorter clips hold their last frame or loop. |
-| **Sound** | Any clip's sound with volume. A music track with start point, volume and fades, looping under longer stories. A voiceover recorded over the story, with automatic ducking. |
+| **Sound mix** | Mix any clips' sound, each with its own switch and volume, plus a music track (start point, volume, fades, loops under longer stories) and a recorded voiceover with automatic ducking. Level meters show what's playing; every clip with sound has a badge on the story that dances while it's heard (tap it to mute). Videos loop with their sound by default. |
+| **Speed** | Per clip, 0.25× to 3×; picture and sound together. |
+| **Playback** | A play/time pill and a Stories-style progress line on the story itself; drag the line to scrub, tap the time to set the length. |
 | **Motion** | Springy sheets, toolbars, selection ring, toasts, layout carousel and layer list (Motion for React), respecting the system's reduced-motion setting. |
 | **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
 | **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |

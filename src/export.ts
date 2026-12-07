@@ -87,7 +87,7 @@ export async function exportStory(
     for (let i = 0; i < frames; i++) {
       if (signal.aborted) throw new ExportCancelled()
       const t = i / FPS
-      drawStory(ctx, project, W, H, await comp.frames(project, t))
+      drawStory(ctx, project, W, H, await comp.frames(project, t), t)
       await video.add(t, 1 / FPS)
       onProgress((i + 1) / frames)
     }

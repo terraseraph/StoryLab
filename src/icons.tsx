@@ -52,5 +52,10 @@ export const Icon = {
   clock: <I><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></I>,
   blank: <I><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M9 12h6M12 9v6" /></I>,
   speed: <I><path d="M4.5 17a8 8 0 1115 0" /><path d="M12 13l4-4" /><circle cx="12" cy="13" r="1.3" fill="currentColor" /></I>,
+  alignLeft: <I><path d="M4 6h16M4 10.5h10M4 15h16M4 19.5h10" /></I>,
+  alignCenter: <I><path d="M4 6h16M7 10.5h10M4 15h16M7 19.5h10" /></I>,
+  alignRight: <I><path d="M4 6h16M10 10.5h10M4 15h16M10 19.5h10" /></I>,
+  motion: <I><path d="M4 16c3-8 6-8 9 0s6 8 7-2" /><circle cx="20" cy="5" r="1.4" fill="currentColor" /></I>,
+  emoji: <I><circle cx="12" cy="12" r="9" /><path d="M8 14.5c1 1.4 2.4 2 4 2s3-.6 4-2" /><circle cx="9" cy="9.5" r="1" fill="currentColor" /><circle cx="15" cy="9.5" r="1" fill="currentColor" /></I>,
   film: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M3 15h18M8 4v5M16 4v5M8 15v5M16 15v5" /></I>,
 }

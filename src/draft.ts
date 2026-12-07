@@ -65,7 +65,7 @@ export async function loadDraft(): Promise<{ project: Project; missing: number }
       items,
       order: p.order.filter((id) => ok.includes(id)),
       tree: p.order.every((id) => ok.includes(id)) ? p.tree : null,
-      layers: p.layers.filter((l) => l.type === 'text' || ok.includes(l.itemId)),
+      layers: p.layers.filter((l) => l.type !== 'media' || ok.includes(l.itemId)),
       music: p.music && resource(p.music.id) ? p.music : null,
       voice: p.voice && resource(p.voice.id) ? p.voice : null,
     },

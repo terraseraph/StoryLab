@@ -9,6 +9,7 @@ import { resource } from './media'
 import { ASPECTS, autoDuration, storyDuration, type Aspect, type MediaItem, type Project, type TextLayer } from './model'
 import type { Player } from './player'
 import { drawStory, type Frame } from './render'
+import { ANIMS } from './stickers'
 
 export const SPRING = { type: 'spring', bounce: 0.22, visualDuration: 0.34 } as const
 
@@ -260,15 +261,15 @@ export function TrimSheet({ item, player, onLive, onBegin, onEnd, onClose }: {
   )
 }
 
-const TEXT_COLORS = ['#ffffff', '#111111', '#f2b134', '#ff6b9a', '#5ba7f7', '#3dd68c', '#e5484d', '#c9a0f0']
-const FONT_LABELS: Record<TextLayer['font'], string> = { sans: 'Bold', serif: 'Serif', mono: 'Mono', round: 'Round' }
-const STYLE_LABELS: Record<TextLayer['style'], string> = { plain: 'Plain', pill: 'Label', outline: 'Outline' }
+const TEXT_COLORS = ['#ffffff', '#111111', '#f2b134', '#ff6b9a', '#5ba7f7', '#3dd68c', '#e5484d', '#c9a0f0', '#4fd1c5', '#ff8a3d']
+const FONT_LABELS: Record<TextLayer['font'], string> = { sans: 'Bold', display: 'Poster', serif: 'Serif', hand: 'Hand', round: 'Round', type: 'Typewriter', mono: 'Mono' }
+const STYLE_LABELS: Record<TextLayer['style'], string> = { plain: 'Plain', pill: 'Label', box: 'Blocks', outline: 'Outline', neon: 'Neon', shadow: 'Shadow', gradient: 'Gradient' }
 
 export function TextEditor({ layer, onChange, onDone }: { layer: TextLayer; onChange: (patch: Partial<TextLayer>) => void; onDone: () => void }) {
   return (
     <div className="text-editor" onClick={(e) => e.target === e.currentTarget && onDone()}>
       <div className="text-top">
-        <div className="chips">
+        <div className="chips scroll-x">
           {(Object.keys(FONT_LABELS) as TextLayer['font'][]).map((f) => (
             <button key={f} className={`chip font-${f} ${layer.font === f ? 'on' : ''}`} onClick={() => onChange({ font: f })}>
               {FONT_LABELS[f]}
@@ -281,17 +282,27 @@ export function TextEditor({ layer, onChange, onDone }: { layer: TextLayer; onCh
       </div>
       <textarea
         autoFocus
-        className={`text-input font-${layer.font}`}
-        style={{ color: layer.style === 'pill' ? undefined : layer.color }}
+        className={`text-input font-${layer.font} ts-${layer.style}`}
+        style={{ color: layer.color, textAlign: layer.align ?? 'center', ['--c' as string]: layer.color }}
         value={layer.text}
         placeholder="Type something"
         rows={3}
         onChange={(e) => onChange({ text: e.target.value })}
       />
       <div className="text-bottom">
-        <div className="chips">
+        <div className="chips scroll-x">
+          <button className="chip" onClick={() => onChange({ align: layer.align === 'left' ? 'right' : layer.align === 'right' ? 'center' : 'left' })} aria-label="Alignment">
+            {Icon[`align${(layer.align ?? 'center')[0].toUpperCase()}${(layer.align ?? 'center').slice(1)}` as 'alignCenter']}
+          </button>
+          {ANIMS.map((a) => (
+            <button key={a.key} className={`chip anim-chip ${(layer.anim ?? 'none') === a.key ? 'on' : ''}`} onClick={() => onChange({ anim: a.key })}>
+              {a.key !== 'none' && Icon.motion} {a.label}
+            </button>
+          ))}
+        </div>
+        <div className="chips scroll-x">
           {(Object.keys(STYLE_LABELS) as TextLayer['style'][]).map((s) => (
-            <button key={s} className={`chip ${layer.style === s ? 'on' : ''}`} onClick={() => onChange({ style: s })}>
+            <button key={s} className={`chip style-chip ts-${s} ${layer.style === s ? 'on' : ''}`} style={{ ['--c' as string]: layer.color }} onClick={() => onChange({ style: s })}>
               {STYLE_LABELS[s]}
             </button>
           ))}

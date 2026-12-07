@@ -6,6 +6,7 @@ import { resource } from './media'
 import type { Layer, MediaItem, Project } from './model'
 import { cssFill, FONTS } from './render'
 import { Sheet, SPRING } from './Sheets'
+import { ICONS } from './stickers'
 import type { Selection } from './Stage'
 
 export function ItemThumb({ item }: { item: MediaItem | undefined }) {
@@ -25,6 +26,7 @@ export function ItemThumb({ item }: { item: MediaItem | undefined }) {
 
 function layerName(l: Layer, p: Project) {
   if (l.type === 'text') return l.text.trim().split('\n')[0] || 'Empty text'
+  if (l.type === 'sticker') return l.kind === 'emoji' ? `Sticker ${l.value}` : l.kind === 'icon' ? `${ICONS[l.value]?.label ?? 'Icon'} sticker` : `${l.kind === 'tag' ? 'Tag' : 'Bubble'} · ${l.value.split('\n')[0]}`
   const m = p.items.find((it) => it.id === l.itemId)
   if (!m) return 'Media'
   return m.kind === 'color' ? 'Colour block' : m.kind === 'anim' ? 'GIF' : m.kind === 'video' ? 'Video' : 'Photo'
@@ -59,6 +61,10 @@ function Row({ l, project, selected, onSelect, onToggle, onRemove, onBegin, onEn
         {l.type === 'text' ? (
           <span className="layer-thumb text" style={{ color: l.style === 'pill' ? '#111' : l.color, background: l.style === 'pill' ? l.color : undefined, font: FONTS[l.font].replace('{s}', '20') }}>
             Aa
+          </span>
+        ) : l.type === 'sticker' ? (
+          <span className="layer-thumb sticker" style={{ color: l.color }}>
+            {l.kind === 'emoji' ? l.value : l.kind === 'icon' ? <svg viewBox="0 0 24 24" width="22" height="22"><path d={ICONS[l.value]?.d} fill={ICONS[l.value]?.fill ? 'currentColor' : 'none'} stroke={ICONS[l.value]?.fill ? 'none' : 'currentColor'} strokeWidth="2.2" strokeLinecap="round" /></svg> : l.kind === 'tag' ? '#' : '💬'}
           </span>
         ) : (
           <ItemThumb item={project.items.find((m) => m.id === l.itemId)} />

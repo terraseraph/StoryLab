@@ -1,6 +1,7 @@
 // One drawing function for both the live preview and the export, so what you see is what you get.
 import { layoutById, layoutTree, slotRect, type Rect } from './layouts'
 import { bbox, inset, isLeaf, polyPath, treePolys, type Node, type Poly } from './split'
+import { drawSticker, motionAt, stickerBox } from './stickers'
 import { isGradient, turned, type Layer, type MediaItem, type MediaLayer, type Project, type TextLayer } from './model'
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
@@ -99,6 +100,9 @@ export const FONTS: Record<TextLayer['font'], string> = {
   serif: 'italic 600 {s}px Georgia, "Times New Roman", serif',
   mono: '700 {s}px ui-monospace, Menlo, Consolas, monospace',
   round: '700 {s}px "Arial Rounded MT Bold", "Nunito", "Trebuchet MS", sans-serif',
+  display: '900 {s}px Impact, "Anton", "Arial Black", "Helvetica Neue", system-ui, sans-serif',
+  hand: '600 {s}px "Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive',
+  type: '600 {s}px "Courier New", Courier, ui-monospace, monospace',
 }
 
 /** Text box half-size in canvas pixels before rotation; used for hit-testing. */
@@ -107,9 +111,10 @@ export function textBox(ctx: Ctx, t: TextLayer, W: number) {
   ctx.font = FONTS[t.font].replace('{s}', String(size))
   const lines = t.text.split('\n')
   const lh = size * 1.2
-  const w = Math.max(...lines.map((l) => ctx.measureText(l).width), size * 0.5)
-  const pad = t.style === 'pill' ? size * 0.4 : size * 0.15
-  return { size, lines, lh, hw: w / 2 + pad, hh: (lines.length * lh) / 2 + pad * 0.6 }
+  const widths = lines.map((l) => ctx.measureText(l).width)
+  const w = Math.max(...widths, size * 0.5)
+  const pad = t.style === 'pill' || t.style === 'box' ? size * 0.4 : size * 0.15
+  return { size, lines, lh, widths, w, pad, hw: w / 2 + pad, hh: (lines.length * lh) / 2 + pad * 0.6 }
 }
 
 /** Half-size of a floating media layer in canvas pixels, before rotation. */
@@ -121,31 +126,77 @@ export function mediaBox(l: MediaLayer, m: MediaItem | undefined, W: number) {
 
 /** Half-size of any layer, before rotation. */
 export function layerBox(ctx: Ctx, l: Layer, p: Project, W: number) {
-  return l.type === 'text' ? textBox(ctx, l, W) : mediaBox(l, p.items.find((m) => m.id === l.itemId), W)
+  if (l.type === 'text') return textBox(ctx, l, W)
+  if (l.type === 'sticker') return stickerBox(ctx, l, W)
+  return mediaBox(l, p.items.find((m) => m.id === l.itemId), W)
 }
 
-function drawText(ctx: Ctx, t: TextLayer, W: number, H: number) {
-  const { size, lines, lh, hw, hh } = textBox(ctx, t, W)
+function drawText(ctx: Ctx, t: TextLayer, W: number, H: number, time: number) {
+  const mo = motionAt(t.anim, time)
+  if (mo.alpha <= 0) return
+  const { size, lines, lh, widths, w, pad, hw, hh } = textBox(ctx, t, W)
+  const align = t.align ?? 'center'
   ctx.save()
-  ctx.translate(t.x * W, t.y * H)
-  ctx.rotate(t.rotation)
-  ctx.textAlign = 'center'
+  ctx.globalAlpha *= mo.alpha
+  ctx.translate((t.x + mo.dx) * W, (t.y + mo.dy) * H)
+  ctx.rotate(t.rotation + mo.rot)
+  ctx.scale(mo.scale, mo.scale)
+  ctx.textAlign = align
   ctx.textBaseline = 'middle'
+  const ax = align === 'left' ? -w / 2 : align === 'right' ? w / 2 : 0
+  const light = isLight(t.color)
   if (t.style === 'pill') {
     ctx.fillStyle = t.color
     roundRect(ctx, -hw, -hh, hw * 2, hh * 2, size * 0.45)
     ctx.fill()
   }
-  lines.forEach((line, i) => {
+  // Typewriter: reveal characters across the lines in order.
+  let budget = Math.ceil(lines.join('').length * mo.reveal)
+  lines.forEach((full, i) => {
+    const line = full.slice(0, Math.max(0, budget))
+    budget -= full.length
+    if (!line) return
     const y = (i - (lines.length - 1) / 2) * lh
+    if (t.style === 'box') {
+      // A block behind each line, sized to that line.
+      const lw = (widths[i] * line.length) / Math.max(1, full.length)
+      const x0 = align === 'left' ? ax : align === 'right' ? ax - lw : -lw / 2
+      ctx.fillStyle = t.color
+      roundRect(ctx, x0 - pad * 0.6, y - lh / 2, lw + pad * 1.2, lh, size * 0.18)
+      ctx.fill()
+    }
     if (t.style === 'outline') {
       ctx.lineJoin = 'round'
       ctx.lineWidth = size * 0.16
-      ctx.strokeStyle = isLight(t.color) ? '#000' : '#fff'
-      ctx.strokeText(line, 0, y)
+      ctx.strokeStyle = light ? '#000' : '#fff'
+      ctx.strokeText(line, ax, y)
     }
-    ctx.fillStyle = t.style === 'pill' ? (isLight(t.color) ? '#111' : '#fff') : t.color
-    ctx.fillText(line, 0, y)
+    if (t.style === 'shadow') {
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'
+      ctx.shadowBlur = size * 0.18
+      ctx.shadowOffsetY = size * 0.06
+    }
+    if (t.style === 'neon') {
+      // A coloured glow under a near-white core.
+      ctx.shadowColor = t.color
+      ctx.shadowBlur = size * 0.55
+      ctx.fillStyle = t.color
+      ctx.fillText(line, ax, y)
+      ctx.shadowBlur = size * 0.2
+      ctx.fillStyle = '#fff'
+      ctx.fillText(line, ax, y)
+      ctx.shadowBlur = 0
+      return
+    }
+    if (t.style === 'gradient') {
+      const x0 = align === 'left' ? ax : align === 'right' ? ax - widths[i] : -widths[i] / 2
+      const g = ctx.createLinearGradient(x0, 0, x0 + widths[i], 0)
+      g.addColorStop(0, t.color)
+      g.addColorStop(1, t.color === '#f2b134' ? '#ff6b9a' : '#f2b134')
+      ctx.fillStyle = g
+    } else ctx.fillStyle = t.style === 'pill' || t.style === 'box' ? (light ? '#111' : '#fff') : t.color
+    ctx.fillText(line, ax, y)
+    ctx.shadowColor = 'transparent'
   })
   ctx.restore()
 }
@@ -191,7 +242,8 @@ function drawMediaLayer(ctx: Ctx, l: MediaLayer, p: Project, W: number, H: numbe
   ctx.restore()
 }
 
-export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Map<string, Frame>) {
+/** `time` drives text and sticker animations; thumbnails leave it at a settled moment. */
+export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Map<string, Frame>, time = 30) {
   ctx.save()
   ctx.fillStyle = paint(ctx, p.background, 0, 0, W, H)
   ctx.fillRect(0, 0, W, H)
@@ -225,7 +277,8 @@ export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Ma
   })
   for (const l of p.layers) {
     if (l.hidden) continue
-    if (l.type === 'text') drawText(ctx, l, W, H)
+    if (l.type === 'text') drawText(ctx, l, W, H, time)
+    else if (l.type === 'sticker') drawSticker(ctx, l, W, H, time)
     else drawMediaLayer(ctx, l, p, W, H, frames)
   }
   ctx.restore()

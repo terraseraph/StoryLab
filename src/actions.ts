@@ -11,6 +11,7 @@ import {
   type Layer,
   type MediaItem,
   type MediaLayer,
+  type StickerLayer,
   type Project,
   type TextLayer,
 } from './model'
@@ -161,7 +162,7 @@ export function addText(p: Project, at?: Rect): [Project, string] {
   return [{ ...p, layers: [...p.layers, t] }, t.id]
 }
 
-export const updateLayer = (p: Project, id: string, patch: Partial<TextLayer> | Partial<MediaLayer>): Project => ({
+export const updateLayer = (p: Project, id: string, patch: Partial<TextLayer> | Partial<MediaLayer> | Partial<StickerLayer>): Project => ({
   ...p,
   layers: p.layers.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)),
 })
@@ -189,3 +190,19 @@ export const reorderLayers = (p: Project, ids: string[]): Project => ({
   ...p,
   layers: ids.map((id) => p.layers.find((l) => l.id === id)!).filter(Boolean),
 })
+
+/** Add a sticker near the middle (staggered), selected. */
+export function addSticker(p: Project, s: Pick<StickerLayer, 'kind' | 'value' | 'variant' | 'color'>): [Project, string] {
+  const n = p.layers.length
+  const l: StickerLayer = {
+    id: newId(),
+    type: 'sticker',
+    ...s,
+    x: 0.5 + ((n % 3) - 1) * 0.1,
+    y: 0.38 + (n % 4) * 0.07,
+    rotation: s.kind === 'tag' ? -0.05 : 0,
+    scale: 1,
+    anim: s.kind === 'emoji' || s.kind === 'icon' ? 'pop' : 'none',
+  }
+  return [{ ...p, layers: [...p.layers, l] }, l.id]
+}

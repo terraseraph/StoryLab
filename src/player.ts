@@ -178,7 +178,7 @@ export class Player {
           return
         }
         ctx.setTransform(k, 0, 0, k, 0, 0)
-        drawStory(ctx, p, W, H, frames)
+        drawStory(ctx, p, W, H, frames, t)
       })
       .catch((err) => console.warn('preview frame failed', err))
       .finally(() => {
