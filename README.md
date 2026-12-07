@@ -20,6 +20,15 @@ The feel it aims for: the grid-collage video makers, the speed of an Instagram S
 | **Contextual** | Tap something on the story | Panel: Crop · Filter · Trim · Loop · Sound · Caption · Pop out · Replace · Remove. Floating layer: Adjust · Filter · Into layout · Duplicate · To front. Text: Edit · Adjust · Duplicate · To front · Delete |
 | **Tertiary** | Inside the panels | Canvas shape, spacing, corners, border, frame presets, filter strength and adjustments, zoom and position, trim handles, volumes, fades, ducking, story length |
 
+### The stacked menu
+
+The bottom menu is a stack of levels: **Whole story → the thing you selected → a panel**. The level you're in is the
+front row. The levels you came from lift behind it as slim frosted strips, each in its own colour, with the tool you
+tapped kept lit (so after tapping Layout, the Whole story strip shows Layout lit). Tap a strip to go back to that
+level. Strips rise over the bottom of the story instead of pushing it up. Past two strips, older levels fold into a
+breadcrumb pill. Colours: amber for the story, blue for panels, pink for layers and text, purple for filters, green
+for style, teal for sound. Tools that open another level have a dot.
+
 ### Features
 
 | | |
@@ -68,6 +77,7 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
 
 ```
 src/
+  MenuStack.tsx  the stacked menu (levels, strips, breadcrumb pocket, colours)
   model.ts       project document (items, slot order, layers, sound, style, length)
   layouts.ts     the 26 layouts, best-fit picking, gutters and resizing
   render.ts      drawStory(): shared by preview and export (fit, rotate, flip, borders, text)

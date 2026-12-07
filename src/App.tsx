@@ -24,6 +24,7 @@ import { Icon } from './icons'
 import { LayersSheet } from './LayersSheet'
 import { layoutById } from './layouts'
 import { LayoutPicker } from './LayoutPicker'
+import { HUE, MenuStack, type Level, type ToolDef } from './MenuStack'
 import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
 import { emptyProject, type Layer, type MediaItem, type Project } from './model'
 import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, StyleSheet } from './Panels'
@@ -362,84 +363,91 @@ export function App() {
     setEditingText(null)
   }
 
-  // ---- the contextual dock ----
-  let dockKey = 'main'
-  let tools: ReactNode[]
-  const T = (key: string, icon: ReactNode, label: string, onClick: () => void, on = false, disabled = false) => (
-    <Tool key={key} icon={icon} label={label} onClick={onClick} on={on} disabled={disabled} />
-  )
-  const back = T('back', Icon.back, 'Back', deselect)
+  // ---- the stacked menu: story → selected thing → panel ----
+  const D = (key: string, icon: ReactNode, label: string, onClick: () => void, o: Partial<ToolDef> = {}): ToolDef => ({ key, icon, label, onClick, ...o })
+  const storyTools: ToolDef[] = [
+    D('add', Icon.plus, 'Add', () => openPanel('add'), { opens: true, disabled: !!busy }),
+    D('layout', Icon.layout, 'Layout', () => openPanel('layout'), { opens: true, disabled: project.order.length === 0 }),
+    D('filters', Icon.filter, 'Filters', () => openPanel('filters'), { opens: true, color: HUE.filter }),
+    D('text', Icon.text, 'Text', () => newText(), { color: HUE.layer }),
+    D('style', Icon.style, 'Style', () => openPanel('style'), { opens: true, color: HUE.style }),
+    D('sound', Icon.sound, 'Sound', () => openPanel('sound'), { opens: true, color: HUE.sound }),
+  ]
+
+  let ctx: { id: string; label: string; color: string; tools: ToolDef[] } | null = null
   if (selItem && (selection?.kind === 'slot' || selLayer?.type === 'media')) {
     const floating = selection?.kind === 'layer'
     const isMedia = selItem.kind !== 'color'
-    dockKey = `${floating ? 'float' : 'slot'}-${selItem.kind}`
-    tools = [
-      back,
-      floating && T('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), panel === 'adjust'),
-      !floating && isMedia && T('crop', Icon.crop, 'Crop', () => openPanel('crop'), panel === 'crop'),
-      isMedia && T('filter', Icon.filter, 'Filter', () => openPanel('filters'), panel === 'filters'),
-      !isMedia && T('color', Icon.palette, 'Colour', () => openPanel('color'), panel === 'color'),
-      selItem.kind === 'video' && T('trim', Icon.trim, 'Trim', () => openPanel('trim'), panel === 'trim'),
-      selItem.kind === 'video' &&
-        T('loop', Icon.loop, selItem.end === 'loop' ? 'Loops' : 'Holds end', () => commit((p) => updateItem(p, selItem.id, { end: selItem.end === 'loop' ? 'freeze' : 'loop' })), selItem.end === 'loop'),
-      selItem.hasAudio &&
-        T('sound', project.audioFrom === selItem.id ? Icon.sound : Icon.mute, project.audioFrom === selItem.id ? 'Its sound' : 'Use sound', () => commit((p) => ({ ...p, audioFrom: p.audioFrom === selItem.id ? null : selItem.id })), project.audioFrom === selItem.id),
-      !floating && T('caption', Icon.caption, 'Caption', () => newText((selection as { index: number }).index)),
-      !floating &&
-        T('popout', Icon.popout, 'Pop out', () => {
-          const [p, id] = popOut(project, (selection as { index: number }).index)
-          commit(() => p)
-          setPanel(null)
-          setSelection({ kind: 'layer', id })
-        }),
-      floating &&
-        T('dock', Icon.dock, 'Into layout', () => {
-          commit((p) => dockLayer(p, selLayer!.id))
+    const kindName = selItem.kind === 'color' ? 'Colour' : selItem.kind === 'video' ? 'Video' : selItem.kind === 'anim' ? 'GIF' : 'Photo'
+    ctx = {
+      id: floating ? `layer-${selLayer!.id}` : `slot-${(selection as { index: number }).index}`,
+      label: floating ? `${kindName} on top` : `Panel ${(selection as { index: number }).index + 1}${selItem.kind === 'color' ? ' · colour' : ''}`,
+      color: floating ? HUE.layer : HUE.panel,
+      tools: [
+        floating && D('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), { opens: true }),
+        !floating && isMedia && D('crop', Icon.crop, 'Crop', () => openPanel('crop'), { opens: true }),
+        isMedia && D('filter', Icon.filter, 'Filter', () => openPanel('filters'), { opens: true, color: HUE.filter }),
+        !isMedia && D('color', Icon.palette, 'Colour', () => openPanel('color'), { opens: true }),
+        selItem.kind === 'video' && D('trim', Icon.trim, 'Trim', () => openPanel('trim'), { opens: true }),
+        selItem.kind === 'video' &&
+          D('loop', Icon.loop, selItem.end === 'loop' ? 'Loops' : 'Holds end', () => commit((p) => updateItem(p, selItem.id, { end: selItem.end === 'loop' ? 'freeze' : 'loop' })), { on: selItem.end === 'loop' }),
+        selItem.hasAudio &&
+          D('sound', project.audioFrom === selItem.id ? Icon.sound : Icon.mute, project.audioFrom === selItem.id ? 'Its sound' : 'Use sound', () => commit((p) => ({ ...p, audioFrom: p.audioFrom === selItem.id ? null : selItem.id })), {
+            on: project.audioFrom === selItem.id,
+            color: HUE.sound,
+          }),
+        !floating && D('caption', Icon.caption, 'Caption', () => newText((selection as { index: number }).index), { color: HUE.layer }),
+        !floating &&
+          D('popout', Icon.popout, 'Pop out', () => {
+            const [p, id] = popOut(project, (selection as { index: number }).index)
+            commit(() => p)
+            setPanel(null)
+            setSelection({ kind: 'layer', id })
+          }),
+        floating &&
+          D('dock', Icon.dock, 'Into layout', () => {
+            commit((p) => dockLayer(p, selLayer!.id))
+            setSelection(null)
+            setPanel(null)
+          }),
+        floating &&
+          D('dup', Icon.duplicate, 'Duplicate', () => {
+            const [p, id] = duplicateLayer(project, selLayer!.id)
+            commit(() => p)
+            setSelection({ kind: 'layer', id })
+          }),
+        floating && D('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, selLayer!.id))),
+        isMedia && D('replace', Icon.replace, 'Replace', replace),
+        D('remove', Icon.trash, 'Remove', () => {
+          commit((p) => (floating ? removeLayer(p, selLayer!.id) : removeItem(p, selItem.id)))
           setSelection(null)
           setPanel(null)
-        }),
-      floating && T('dup', Icon.duplicate, 'Duplicate', () => {
-        const [p, id] = duplicateLayer(project, selLayer!.id)
-        commit(() => p)
-        setSelection({ kind: 'layer', id })
-      }),
-      floating && T('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, selLayer!.id))),
-      isMedia && T('replace', Icon.replace, 'Replace', replace),
-      T('remove', Icon.trash, 'Remove', () => {
-        commit((p) => (floating ? removeLayer(p, selLayer!.id) : removeItem(p, selItem.id)))
-        setSelection(null)
-        setPanel(null)
-      }),
-    ].filter(Boolean) as ReactNode[]
+        }, { color: HUE.danger }),
+      ].filter(Boolean) as ToolDef[],
+    }
   } else if (selLayer?.type === 'text') {
-    dockKey = 'text'
-    tools = [
-      back,
-      T('edit', Icon.text, 'Edit', () => {
-        begin()
-        setEditingText(selLayer.id)
-      }),
-      T('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), panel === 'adjust'),
-      T('dup', Icon.duplicate, 'Duplicate', () => {
-        const [p, id] = duplicateLayer(project, selLayer.id)
-        commit(() => p)
-        setSelection({ kind: 'layer', id })
-      }),
-      T('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, selLayer.id))),
-      T('delete', Icon.trash, 'Delete', () => {
-        commit((p) => removeLayer(p, selLayer.id))
-        setSelection(null)
-      }),
-    ]
-  } else {
-    tools = [
-      T('add', Icon.plus, 'Add', () => openPanel('add'), panel === 'add', !!busy),
-      T('layout', Icon.layout, 'Layout', () => openPanel('layout'), panel === 'layout', project.order.length === 0),
-      T('filters', Icon.filter, 'Filters', () => openPanel('filters'), panel === 'filters'),
-      T('text', Icon.text, 'Text', () => newText()),
-      T('style', Icon.style, 'Style', () => openPanel('style'), panel === 'style'),
-      T('sound', Icon.sound, 'Sound', () => openPanel('sound'), panel === 'sound'),
-    ]
+    ctx = {
+      id: `text-${selLayer.id}`,
+      label: selLayer.text.trim() ? `Text · ${selLayer.text.trim().split('\n')[0].slice(0, 14)}` : 'Text',
+      color: HUE.layer,
+      tools: [
+        D('edit', Icon.text, 'Edit', () => {
+          begin()
+          setEditingText(selLayer.id)
+        }),
+        D('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), { opens: true }),
+        D('dup', Icon.duplicate, 'Duplicate', () => {
+          const [p, id] = duplicateLayer(project, selLayer.id)
+          commit(() => p)
+          setSelection({ kind: 'layer', id })
+        }),
+        D('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, selLayer.id))),
+        D('delete', Icon.trash, 'Delete', () => {
+          commit((p) => removeLayer(p, selLayer.id))
+          setSelection(null)
+        }, { color: HUE.danger }),
+      ],
+    }
   }
 
   const close = () => setPanel(null)
@@ -521,6 +529,37 @@ export function App() {
     }
   })()
 
+  // Which tool each panel opens from (kept lit in the row behind), its name and colour.
+  const META: Record<string, { label: string; color: string; pick?: string }> = {
+    add: { label: 'Add', color: HUE.story, pick: 'Add' },
+    layout: { label: 'Layout', color: HUE.story, pick: 'Layout' },
+    filters: { label: ctx && filterScope === 'panel' ? 'Filter' : 'Story filter', color: HUE.filter, pick: ctx ? 'Filter' : 'Filters' },
+    style: { label: 'Style', color: HUE.style, pick: 'Style' },
+    sound: { label: 'Sound', color: HUE.sound, pick: 'Sound' },
+    crop: { label: 'Crop', color: HUE.panel, pick: 'Crop' },
+    trim: { label: 'Trim', color: HUE.panel, pick: 'Trim' },
+    color: { label: 'Colour', color: ctx?.color ?? HUE.panel, pick: 'Colour' },
+    adjust: { label: 'Adjust', color: HUE.layer, pick: 'Adjust' },
+    length: { label: 'Story length', color: HUE.story },
+    layers: { label: 'Layers', color: HUE.story },
+  }
+  const meta = panel && sheet ? META[panel] : undefined
+  const levels: Level[] = [
+    {
+      id: 'story',
+      label: 'Whole story',
+      color: HUE.story,
+      tools: storyTools,
+      pick: !ctx ? meta?.pick : undefined,
+      onBack: () => {
+        setSelection(null)
+        setPanel(null)
+      },
+    },
+  ]
+  if (ctx) levels.push({ ...ctx, pick: meta?.pick, onBack: () => setPanel(null) })
+  if (meta) levels.push({ id: `panel-${panel}`, label: meta.label, color: meta.color, panel: sheet, onBack: () => undefined })
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="editor">
@@ -557,6 +596,26 @@ export function App() {
           )}
         </AnimatePresence>
 
+        <AnimatePresence initial={false}>
+          {!clean && (
+            <motion.div key="transport" className="transport-bar" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={SPRING}>
+              <div className="transport">
+                <IconBtn label={playing ? 'Pause' : 'Play'} onClick={() => (playing ? player.pause() : player.play())}>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.span key={playing ? 'p' : 'r'} className="swap-icon" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ type: 'spring', bounce: 0.4, visualDuration: 0.2 }}>
+                      {playing ? Icon.pause : Icon.play}
+                    </motion.span>
+                  </AnimatePresence>
+                </IconBtn>
+                <input className="scrub" type="range" min={0} max={duration || 1} step={0.01} value={time} aria-label="Position" onChange={(e) => player.seek(Number(e.target.value))} />
+                <motion.button whileTap={{ scale: 0.9 }} className={`time ${panel === 'length' ? 'on' : ''}`} onClick={() => openPanel('length')} aria-label="Story length">
+                  {Icon.clock} {duration.toFixed(1)}s
+                </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <Stage
           project={project}
           player={player}
@@ -564,7 +623,8 @@ export function App() {
           onSelect={(s) => {
             setSelection(s)
             setClean(false)
-            setPanel((cur) => (cur && ['trim', 'crop', 'color', 'adjust'].includes(cur) && !s ? null : cur === 'add' ? null : cur))
+            // A new selection keeps panels that still apply to it; the rest close.
+            setPanel((cur) => (s ? (cur && ['filters', 'crop', 'trim', 'color', 'adjust', 'layers'].includes(cur) ? cur : null) : cur && ['trim', 'crop', 'color', 'adjust', 'add'].includes(cur) ? null : cur))
           }}
           onEditText={(id) => {
             begin()
@@ -582,38 +642,8 @@ export function App() {
         <AnimatePresence initial={false}>
           {!clean && (
             <motion.footer key="bottom" className="bottom" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} transition={SPRING}>
-              <div className="transport">
-                <IconBtn label={playing ? 'Pause' : 'Play'} onClick={() => (playing ? player.pause() : player.play())}>
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span key={playing ? 'p' : 'r'} className="swap-icon" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ type: 'spring', bounce: 0.4, visualDuration: 0.2 }}>
-                      {playing ? Icon.pause : Icon.play}
-                    </motion.span>
-                  </AnimatePresence>
-                </IconBtn>
-                <input className="scrub" type="range" min={0} max={duration || 1} step={0.01} value={time} aria-label="Position" onChange={(e) => player.seek(Number(e.target.value))} />
-                <motion.button whileTap={{ scale: 0.9 }} className={`time ${panel === 'length' ? 'on' : ''}`} onClick={() => openPanel('length')} aria-label="Story length">
-                  {Icon.clock} {duration.toFixed(1)}s
-                </motion.button>
-              </div>
 
-              <AnimatePresence mode="popLayout">{sheet}</AnimatePresence>
-
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.nav
-                  key={dockKey}
-                  className="dock"
-                  initial="hidden"
-                  animate="show"
-                  exit="exit"
-                  variants={{
-                    hidden: {},
-                    show: { transition: { staggerChildren: 0.025 } },
-                    exit: { opacity: 0, y: 8, transition: { duration: 0.1 } },
-                  }}
-                >
-                  {tools}
-                </motion.nav>
-              </AnimatePresence>
+              <MenuStack levels={levels} />
             </motion.footer>
           )}
         </AnimatePresence>
@@ -668,22 +698,6 @@ function IconBtn({ label, onClick, children, disabled, on, badge }: { label: str
           </motion.span>
         )}
       </AnimatePresence>
-    </motion.button>
-  )
-}
-
-function Tool({ icon, label, onClick, on, disabled }: { icon: ReactNode; label: string; onClick: () => void; on?: boolean; disabled?: boolean }) {
-  return (
-    <motion.button
-      className={`tool ${on ? 'on' : ''}`}
-      onClick={onClick}
-      disabled={disabled}
-      variants={{ hidden: { opacity: 0, y: 12, scale: 0.9 }, show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', bounce: 0.35, visualDuration: 0.3 } } }}
-      whileTap={{ scale: 0.86 }}
-    >
-      {on && <motion.span layoutId="tool-pill" className="tool-pill" transition={SPRING} />}
-      <span className="tool-icon">{icon}</span>
-      <span className="tool-label">{label}</span>
     </motion.button>
   )
 }

@@ -366,3 +366,43 @@ button:disabled { opacity: 0.35; cursor: default; }
 .export-body .big-btn { margin-top: 8px; }
 fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .length .chips { flex-wrap: wrap; }
+
+/* ---------- v0.4: stacked menu ---------- */
+.transport-bar { padding: 0 10px 4px; }
+.transport-bar .transport { padding: 0; }
+.bottom { position: relative; z-index: 6; padding: 6px 8px calc(10px + env(safe-area-inset-bottom)); }
+
+.mstack { position: relative; }
+.mfront { position: relative; z-index: 6; border-radius: 22px; background: var(--panel); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45); }
+.mfront::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 45%, transparent); pointer-events: none; z-index: 2; }
+
+.mrow { padding: 8px 0 8px; }
+.mrow-head, .mstrip-head { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); white-space: nowrap; }
+.mrow-head { padding: 0 14px 6px; }
+.mrow-head i, .mstrip-head i { width: 6px; height: 6px; border-radius: 99px; background: var(--c); flex: none; }
+.mrow-tools { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 0 8px; }
+.mrow-tools::-webkit-scrollbar { display: none; }
+.mtool { position: relative; flex: none; min-width: 62px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 2px 2px 0; font-size: 11px; color: var(--muted); }
+.mico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); transition: background 0.25s, box-shadow 0.25s; }
+.mico svg { width: 22px; height: 22px; }
+.mtool.on .mico { background: color-mix(in srgb, var(--c) 34%, transparent); box-shadow: 0 0 0 2px var(--c); }
+.mtool.on .mlabel { color: var(--text); }
+.mtool:disabled { opacity: 0.3; }
+.mlabel { white-space: nowrap; }
+.mdot { position: absolute; top: 0; right: 9px; width: 6px; height: 6px; border-radius: 99px; background: var(--c); box-shadow: 0 0 0 2px var(--panel); }
+
+/* Levels behind: slim frosted strips over the bottom of the story. */
+.mstrip { position: absolute; left: 6px; right: 6px; bottom: calc(100% - 10px); height: 52px; display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px 0 14px; border-radius: 20px; background: rgba(22, 22, 26, 0.84); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.4), inset 0 0 0 1.5px color-mix(in srgb, var(--c) 40%, transparent); transform-origin: 50% 100%; text-align: left; overflow: hidden; }
+.mstrip-head { padding-top: 8px; flex: none; }
+.mstrip-tools { flex: 1; min-width: 0; display: flex; gap: 4px; justify-content: flex-end; overflow: hidden; }
+.mmini { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); opacity: 0.25; }
+.mmini svg { width: 17px; height: 17px; }
+.mmini.picked { opacity: 1; background: color-mix(in srgb, var(--c) 32%, transparent); box-shadow: 0 0 0 2px var(--c), 0 0 16px -2px var(--c); }
+.mpocket { position: absolute; left: 50%; bottom: calc(100% + 46px); translate: -50% 0; z-index: 7; display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: rgba(20, 20, 24, 0.92); backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.mcrumb { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.mcrumb i { width: 7px; height: 7px; border-radius: 99px; background: var(--c); }
+
+/* A panel as the front level: framed and labelled in its colour. */
+.mfront.is-panel .sheet { background: none; animation: none; }
+.mfront.is-panel .sheet-head > span:first-child { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); display: flex; align-items: center; gap: 6px; }
+.mfront.is-panel .sheet-head > span:first-child::before { content: ''; width: 6px; height: 6px; border-radius: 99px; background: var(--c); }
