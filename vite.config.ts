@@ -39,6 +39,10 @@ export default defineConfig({
     }),
   ],
   worker: { format: 'es' },
-  // Dev on a phone over Tailscale Serve (HTTPS on *.ts.net), which WebCodecs and the mic need.
-  server: { allowedHosts: ['.ts.net'] },
+  // Dev on a phone over HTTPS (WebCodecs and the mic need it): Tailscale Serve (*.ts.net) or a Cloudflare quick
+  // tunnel (*.trycloudflare.com). Run with TUNNEL=1 behind a tunnel so live reload connects on 443.
+  server: {
+    allowedHosts: ['.ts.net', '.trycloudflare.com'],
+    hmr: process.env.TUNNEL ? { clientPort: 443 } : undefined,
+  },
 })
