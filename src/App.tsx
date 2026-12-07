@@ -2,6 +2,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   addFloating,
+  floatItems,
   addItems,
   addText,
   bringToFront,
@@ -344,8 +345,8 @@ export function App() {
         <LayoutPicker
           project={project}
           onClose={() => setScreen('edit')}
-          onPick={(layoutId, aspect) => {
-            commit((p) => ({ ...setLayout(p, layoutId), aspect }))
+          onPick={(layoutId, aspect, floating) => {
+            commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId), aspect }))
             setScreen('edit')
           }}
         />

@@ -69,6 +69,23 @@ export function addFloating(p: Project, items: MediaItem[]): [Project, string | 
   return [next, layers.at(-1)?.id ?? null]
 }
 
+/** Move panels out of the layout to float on top (staggered so they don't stack exactly). The layout is cleared. */
+export function floatItems(p: Project, ids: string[]): Project {
+  if (!ids.length) return p
+  const n = p.layers.length
+  const layers: MediaLayer[] = ids.map((itemId, i) => ({
+    id: `f-${itemId}`,
+    type: 'media',
+    itemId,
+    x: 0.5 + (((n + i) % 3) - 1) * 0.12,
+    y: 0.4 + ((n + i) % 4) * 0.08,
+    scale: 0.45,
+    rotation: 0,
+    opacity: 1,
+  }))
+  return { ...p, order: p.order.filter((o) => !ids.includes(o)), layoutId: '', rects: null, layers: [...p.layers, ...layers] }
+}
+
 /** Take a panel out of the layout and float it where it was. */
 export function popOut(p: Project, index: number): [Project, string] {
   const id = p.order[index]

@@ -34,7 +34,7 @@ for style, teal for sound. Tools that open another level have a dot.
 | | |
 | --- | --- |
 | **Start** | Pick up to 9 photos, videos and GIFs (JPEG, PNG, WebP, HEIC, GIF, MP4, MOV, WebM), or start with a blank canvas. |
-| **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. 26 layouts for 1–9 items. A chip on the story shows the current layout and reopens the picker. |
+| **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. 26 layouts for 1–9 items. A chip on the story shows the current layout and reopens the picker. Below the previews, your media as thumbnails: tap one to switch it between *in the layout* and *on top* (floating); the layouts update to match. |
 | **Resize panels** | Drag the round handles on the gutters between panels; one side grows as the other shrinks. Handles show on the selected panel, and on every gutter while Layout is open. |
 | **Arrange** | Drag inside a panel to reframe it, pinch (or scroll) to zoom, hold a panel and drag it onto another to swap. |
 | **Floating layers** | Photos, animated GIFs, videos and colour blocks on top of the layout, like text: drag, pinch to resize, twist to rotate, with opacity. *Pop out* turns a panel into a floating layer, and *Into layout* puts it back. |
@@ -49,6 +49,7 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Sound** | Any clip's sound with volume. A music track with start point, volume and fades, looping under longer stories. A voiceover recorded over the story, with automatic ducking. |
 | **Motion** | Springy sheets, toolbars, selection ring, toasts, layout carousel and layer list (Motion for React), respecting the system's reduced-motion setting. |
 | **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
+| **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |
 | **Export & share** | MP4, H.264 at 30 fps, AAC sound, 1080p or 720p, with progress and Cancel. Then the share sheet (Instagram, TikTok, Messages…) where supported, and *Save video* everywhere. |
 
 Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, Esc to deselect, arrows to nudge
