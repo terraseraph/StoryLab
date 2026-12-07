@@ -34,6 +34,7 @@ function LiveCard({ project, width }: { project: Project; width: number }) {
     pl.setProject(latest.current)
     pl.play({ silent: true })
     return () => {
+      pl.pause()
       pl.detach()
       player.current = null
     }

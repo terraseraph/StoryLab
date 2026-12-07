@@ -4,8 +4,7 @@ import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
 import { AdjustSurface, type SurfaceSpec } from './AdjustSurface'
 import { Dividers } from './Dividers'
-import { SoundBadges, Transport } from './Playback'
-import { layoutById } from './layouts'
+import { ProgressLine, SoundBadges } from './Playback'
 import { ASPECTS, type Layer, type MediaItem, type Project } from './model'
 import type { Player } from './player'
 import { layerBox, panelTree, placeMedia, slotPolys, slotRects } from './render'
@@ -27,9 +26,8 @@ interface Props {
   onSurfaceTap: () => void
   /** Show every gutter handle (Layout panel open); otherwise only the selected panel's. */
   allGutters: boolean
-  onLayoutChip: (() => void) | null
-  onLength: () => void
-  lengthOpen: boolean
+  /** Show each clip's sound badge (while the Sound mix panel is open). */
+  showSound: boolean
   onToggleSound: (id: string) => void
 }
 
@@ -41,7 +39,7 @@ const SNAP = 0.015
 const spring = { type: 'spring', bounce: 0.22, visualDuration: 0.32 } as const
 
 export function Stage(props: Props) {
-  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, onLayoutChip, onLength, lengthOpen, onToggleSound } = props
+  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, showSound, onToggleSound } = props
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [wrapRef, animateWrap] = useAnimate()
@@ -329,7 +327,6 @@ export function Stage(props: Props) {
       ring = { left: (l.x * W - hw) * k, top: (l.y * H - hh) * k, width: hw * 2 * k, height: hh * 2 * k, rotate: (l.rotation * 180) / Math.PI, radius: 8, kind: 'layer' }
     }
   }
-  const layoutName = layoutById(project.layoutId)?.name
   const tree = panelTree(project)
 
   return (
@@ -380,25 +377,8 @@ export function Stage(props: Props) {
         )}
         {guides.v && <div className="guide v" />}
         {guides.h && <div className="guide h" />}
-        <AnimatePresence>
-          {onLayoutChip && layoutName && !surface && !selection && size.w >= 320 && (
-            <motion.button
-              key="chip"
-              className="layout-chip"
-              onClick={onLayoutChip}
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              whileTap={{ scale: 0.94 }}
-              transition={spring}
-            >
-              {layoutName}
-              {project.tree ? ' · edited' : ''} <b>Change</b>
-            </motion.button>
-          )}
-        </AnimatePresence>
-        {!surface && <SoundBadges project={project} player={player} k={k} onToggle={onToggleSound} />}
-        {!surface && <Transport player={player} onLength={onLength} lengthOpen={lengthOpen} />}
+        {!surface && showSound && <SoundBadges project={project} player={player} k={k} onToggle={onToggleSound} />}
+        {!surface && <ProgressLine player={player} />}
         {surface && <AdjustSurface spec={surface} onTap={onSurfaceTap} />}
       </motion.div>
     </div>

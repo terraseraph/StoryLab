@@ -30,8 +30,9 @@ export function Eq({ on }: { on: boolean }) {
   )
 }
 
-export function Transport({ player, onLength, lengthOpen }: { player: Player; onLength: () => void; lengthOpen: boolean }) {
-  const { time, playing, duration } = usePlayer(player)
+/** The thin Stories-style line along the top of the story: shows progress, drag it to scrub. */
+export function ProgressLine({ player }: { player: Player }) {
+  const { time, duration } = usePlayer(player)
   const bar = useRef<HTMLDivElement>(null)
   const scrubbing = useRef(false)
   const seekTo = (e: PointerEvent) => {
@@ -40,41 +41,61 @@ export function Transport({ player, onLength, lengthOpen }: { player: Player; on
   }
   const f = duration ? Math.min(1, time / duration) : 0
   return (
-    <>
-      <div
-        ref={bar}
-        className="progress-line"
-        role="slider"
-        aria-label="Position"
-        aria-valuenow={Math.round(time * 10) / 10}
-        onPointerDown={(e) => {
-          e.stopPropagation()
-          ;(e.target as Element).setPointerCapture(e.pointerId)
-          scrubbing.current = true
-          player.pause()
-          seekTo(e)
-        }}
-        onPointerMove={(e) => scrubbing.current && seekTo(e)}
-        onPointerUp={() => (scrubbing.current = false)}
-        onPointerCancel={() => (scrubbing.current = false)}
-      >
-        <span className="progress-track">
-          <span className="progress-fill" style={{ width: `${f * 100}%` }} />
-        </span>
-      </div>
-      <div className="play-pill">
-        <motion.button className="pp-play" onClick={() => (playing ? player.pause() : player.play())} whileTap={{ scale: 0.85 }} aria-label={playing ? 'Pause' : 'Play'}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={playing ? 'p' : 'r'} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.3, opacity: 0 }} transition={SPRING}>
-              {playing ? Icon.pause : Icon.play}
-            </motion.span>
-          </AnimatePresence>
-        </motion.button>
-        <motion.button className={`pp-time ${lengthOpen ? 'on' : ''}`} onClick={onLength} whileTap={{ scale: 0.9 }} aria-label="Story length">
-          {clock(time)} <span>/ {clock(duration)}</span>
-        </motion.button>
-      </div>
-    </>
+    <div
+      ref={bar}
+      className="progress-line"
+      role="slider"
+      aria-label="Position"
+      aria-valuenow={Math.round(time * 10) / 10}
+      onPointerDown={(e) => {
+        e.stopPropagation()
+        ;(e.target as Element).setPointerCapture(e.pointerId)
+        scrubbing.current = true
+        player.pause()
+        seekTo(e)
+      }}
+      onPointerMove={(e) => scrubbing.current && seekTo(e)}
+      onPointerUp={() => (scrubbing.current = false)}
+      onPointerCancel={() => (scrubbing.current = false)}
+    >
+      <span className="progress-track">
+        <span className="progress-fill" style={{ width: `${f * 100}%` }} />
+      </span>
+    </div>
+  )
+}
+
+/** Play/pause and the time, in the top bar. Tap the time to drop the timeline down. */
+export function PlayControl({ player, open, onToggle }: { player: Player; open: boolean; onToggle: () => void }) {
+  const { time, playing, duration } = usePlayer(player)
+  return (
+    <div className={`play-pill ${open ? 'open' : ''}`}>
+      <motion.button className="pp-play" onClick={() => (playing ? player.pause() : player.play())} whileTap={{ scale: 0.85 }} aria-label={playing ? 'Pause' : 'Play'}>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span key={playing ? 'p' : 'r'} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.3, opacity: 0 }} transition={SPRING}>
+            {playing ? Icon.pause : Icon.play}
+          </motion.span>
+        </AnimatePresence>
+      </motion.button>
+      <motion.button className="pp-time" onClick={onToggle} whileTap={{ scale: 0.9 }} aria-label={open ? 'Hide timeline' : 'Show timeline'} aria-expanded={open}>
+        {clock(time)}
+        <span className="pp-of"> / {clock(duration)}</span>
+      </motion.button>
+    </div>
+  )
+}
+
+/** The timeline that drops down from the top bar: a big scrubber, the time, and the story length. */
+export function Timeline({ player, onLength, lengthOpen }: { player: Player; onLength: () => void; lengthOpen: boolean }) {
+  const { time, duration } = usePlayer(player)
+  return (
+    <motion.div className="timeline" initial={{ y: -16, opacity: 0, scaleY: 0.8 }} animate={{ y: 0, opacity: 1, scaleY: 1 }} exit={{ y: -12, opacity: 0, scaleY: 0.85, transition: { duration: 0.14 } }} transition={SPRING}>
+      <span className="tl-time">{clock(time)}</span>
+      <input className="scrub" type="range" min={0} max={duration || 1} step={0.01} value={time} aria-label="Position" onChange={(e) => player.seek(Number(e.target.value))} />
+      <motion.button className={`tl-len ${lengthOpen ? 'on' : ''}`} onClick={onLength} whileTap={{ scale: 0.9 }} aria-label="Story length">
+        {Icon.clock} {duration.toFixed(1)}s
+      </motion.button>
+    </motion.div>
   )
 }
 

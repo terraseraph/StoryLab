@@ -33,9 +33,9 @@ export class Player {
     this.raf = requestAnimationFrame(this.tick)
   }
 
+  /** Stop drawing. Playback state is left alone (the editor pauses when you leave it), so a remount keeps playing. */
   detach() {
     cancelAnimationFrame(this.raf)
-    this.pause()
     this.comp.dispose()
     this.canvas = this.ctx = null
   }
@@ -77,8 +77,11 @@ export class Player {
     this.onEnd = opts.once ?? null
     this.playing = true
     this.startedAt = performance.now() - this.time * 1000
-    this.ensureAudio()
-    this.actx?.resume().catch(() => undefined)
+    // Silent previews (layout cards, voiceover recording) don't need an audio context of their own.
+    if (!this.silent) {
+      this.ensureAudio()
+      this.actx?.resume().catch(() => undefined)
+    }
     this.scheduleAudio()
     this.emit()
   }
@@ -178,7 +181,8 @@ export class Player {
           return
         }
         ctx.setTransform(k, 0, 0, k, 0, 0)
-        drawStory(ctx, p, W, H, frames, t)
+        // Paused at the start, show text and stickers fully in rather than at the first frame of their entrance.
+        drawStory(ctx, p, W, H, frames, this.playing || t > 0.01 ? t : 30)
       })
       .catch((err) => console.warn('preview frame failed', err))
       .finally(() => {

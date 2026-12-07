@@ -31,6 +31,7 @@ import { HUE, MenuStack, type Level, type ToolDef } from './MenuStack'
 import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
 import { emptyProject, type Layer, type MediaItem, type Project } from './model'
 import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, SpeedSheet, StyleSheet } from './Panels'
+import { PlayControl, Timeline } from './Playback'
 import { Player } from './player'
 import { panelFractions } from './render'
 import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
@@ -65,6 +66,7 @@ export function App() {
   const [editingSticker, setEditingSticker] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [clean, setClean] = useState(false)
+  const [timeline, setTimeline] = useState(false)
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState('')
   const [draft, setDraft] = useState(false)
@@ -124,7 +126,9 @@ export function App() {
     if (screen === 'home') h.reset(addItems(emptyProject(), items))
     else commit((p) => addItems(p, items))
     // Show the layout it picked, so the auto layout is visible and easy to change.
-    setScreen(project.order.length + items.length > 1 ? 'pick' : 'edit')
+    const pick = project.order.length + items.length > 1
+    setScreen(pick ? 'pick' : 'edit')
+    if (!pick && screen === 'home') player.play()
   }
 
   const addOnTop = async () => {
@@ -166,6 +170,8 @@ export function App() {
         if (p.order.length && !layoutById(p.layoutId)) p = addItems({ ...p, items: p.items.filter((m) => !p.order.includes(m.id)), order: [] }, p.items.filter((m) => p.order.includes(m.id)))
         h.reset(p)
         setScreen('edit')
+        player.seek(0)
+        player.play()
         if (d.missing) say(`${d.missing} item${d.missing > 1 ? 's' : ''} couldn't be reopened.`)
       }
     } finally {
@@ -348,6 +354,8 @@ export function App() {
           onPick={(layoutId, aspect, floating, tree) => {
             commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId, tree), aspect }))
             setScreen('edit')
+            player.seek(0)
+            player.play() // Inside the tap, so sound is allowed to start.
           }}
         />
       </MotionConfig>
@@ -641,7 +649,16 @@ export function App() {
               <IconBtn label="New story" onClick={startOver}>
                 {Icon.close}
               </IconBtn>
+              <PlayControl player={player} open={timeline} onToggle={() => setTimeline((t) => !t)} />
               <div className="spacer" />
+              {project.order.length > 1 && (
+                <IconBtn label={`Layout: ${layoutById(project.layoutId)?.name ?? ''}. Change`} onClick={() => {
+                  player.pause()
+                  setScreen('pick')
+                }}>
+                  {Icon.layout}
+                </IconBtn>
+              )}
               <IconBtn label="Layers" onClick={() => openPanel('layers')} on={panel === 'layers'} badge={project.layers.length || undefined}>
                 {Icon.layers}
               </IconBtn>
@@ -668,6 +685,10 @@ export function App() {
           )}
         </AnimatePresence>
 
+        <AnimatePresence>
+          {timeline && !clean && <Timeline key="timeline" player={player} onLength={() => openPanel('length')} lengthOpen={panel === 'length'} />}
+        </AnimatePresence>
+
         <Stage
           project={project}
           player={player}
@@ -689,9 +710,7 @@ export function App() {
           surface={surface && SURFACE_PANELS.includes(panel) ? surface : null}
           onSurfaceTap={() => setClean((c) => !c)}
           allGutters={panel === 'layout'}
-          onLayoutChip={project.order.length > 1 ? () => setScreen('pick') : null}
-          onLength={() => openPanel('length')}
-          lengthOpen={panel === 'length'}
+          showSound={panel === 'sound'}
           onToggleSound={(id) => commit((p) => updateItem(p, id, { soundOn: !p.items.find((m) => m.id === id)?.soundOn }))}
         />
 

@@ -51,7 +51,7 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Length** | Auto (the longest clip) or any length from 1 to 60 s: tap the time next to the scrubber, or set it on the export screen. Shorter clips hold their last frame or loop. |
 | **Sound mix** | Mix any clips' sound, each with its own switch and volume, plus a music track (start point, volume, fades, loops under longer stories) and a recorded voiceover with automatic ducking. Level meters show what's playing; every clip with sound has a badge on the story that dances while it's heard (tap it to mute). Videos loop with their sound by default. |
 | **Speed** | Per clip, 0.25× to 3×; picture and sound together. |
-| **Playback** | A play/time pill and a Stories-style progress line on the story itself; drag the line to scrub, tap the time to set the length. |
+| **Playback** | Autoplays when you open the editor. Play and the time live in the top bar; tap the time to drop down a timeline with a big scrubber and the story length. A thin Stories-style line along the top of the story shows progress and can be dragged. |
 | **Motion** | Springy sheets, toolbars, selection ring, toasts, layout carousel and layer list (Motion for React), respecting the system's reduced-motion setting. |
 | **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
 | **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |
