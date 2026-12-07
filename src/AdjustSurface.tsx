@@ -114,7 +114,8 @@ export function AdjustSurface({ spec, onTap }: { spec: SurfaceSpec; onTap: () =>
   return (
     <div className="surface" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <AnimatePresence>
-        {cur && mode !== 'sel' && (
+        {/* Only while sliding: at rest the panel below shows the value, and the story stays clear. */}
+        {cur && mode === 'val' && (
           <motion.div key="readout" className="surface-readout" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, scale: mode === 'val' ? 1.04 : 1 }} exit={{ opacity: 0, y: -8 }} transition={spring}>
             <Readout p={cur} />
           </motion.div>
