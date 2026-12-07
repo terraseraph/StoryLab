@@ -35,7 +35,8 @@ for style, teal for sound. Tools that open another level have a dot.
 | --- | --- |
 | **Start** | Pick up to 9 photos, videos and GIFs (JPEG, PNG, WebP, HEIC, GIF, MP4, MOV, WebM), or start with a blank canvas. |
 | **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. 26 layouts for 1–9 items. A chip on the story shows the current layout and reopens the picker. Below the previews, your media as thumbnails: tap one to switch it between *in the layout* and *on top* (floating); the layouts update to match. |
-| **Resize panels** | Drag the round handles on the gutters between panels; one side grows as the other shrinks. Handles show on the selected panel, and on every gutter while Layout is open. |
+| **Dividers** | Every layout that tiles the story is a tree of cuts, so each divider moves on its own: drag its handle to resize the panels either side, tap it and drag its ends to tilt it, double-tap to straighten. Works in Choose a layout (on the live preview) and in the editor (on the selected panel, or everywhere while Layout is open). |
+| **Comic & manga pages** | Slanted-panel layouts for 2–6 items (Slash, Lean, Comic, Manga, Action). Panels are real polygons: the spacing between them stays even along the slant, corners round, borders follow the edges, and taps and the selection ring follow the shape. |
 | **Arrange** | Drag inside a panel to reframe it, pinch (or scroll) to zoom, hold a panel and drag it onto another to swap. |
 | **Floating layers** | Photos, animated GIFs, videos and colour blocks on top of the layout, like text: drag, pinch to resize, twist to rotate, with opacity. *Pop out* turns a panel into a floating layer, and *Into layout* puts it back. |
 | **Layers list** | Everything in the story, top to bottom: tap to select something that's covered, drag to reorder, hide, lock or delete. Panels and the background are listed too. |
@@ -80,7 +81,9 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
 src/
   MenuStack.tsx  the stacked menu (levels, strips, breadcrumb pocket, colours)
   model.ts       project document (items, slot order, layers, sound, style, length)
-  layouts.ts     the 26 layouts, best-fit picking, gutters and resizing
+  layouts.ts     the regular and comic layouts, best-fit picking
+  split.ts       panels as a tree of cuts: polygons, insets, dividers, move/tilt
+  Dividers.tsx   divider handles (editor and picker)
   render.ts      drawStory(): shared by preview and export (fit, rotate, flip, borders, text)
   looks.ts       filters: presets + adjustments as one WebGL shader
   audio.ts       clip sound + music + voiceover mix (preview and export)

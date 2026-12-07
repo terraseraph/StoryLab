@@ -1,5 +1,6 @@
 // One drawing function for both the live preview and the export, so what you see is what you get.
-import { layoutById, slotRect, type Rect } from './layouts'
+import { layoutById, layoutTree, slotRect, type Rect } from './layouts'
+import { bbox, inset, isLeaf, polyPath, treePolys, type Node, type Poly } from './split'
 import { isGradient, turned, type Layer, type MediaItem, type MediaLayer, type Project, type TextLayer } from './model'
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
@@ -10,17 +11,48 @@ export interface Frame {
   height: number
 }
 
-/** Panel rects as fractions: the layout's own, or the user's resized ones. */
-export function panelFractions(p: Project): Rect[] {
-  if (p.rects && p.rects.length === p.order.length) return p.rects
+const leaves = (n: Node): number => (isLeaf(n) ? 1 : leaves(n.a) + leaves(n.b))
+
+/** The panels' dividers: yours if you've moved any, else the layout's. Null for overlapping layouts. */
+export function panelTree(p: Project): Node | null {
   const layout = layoutById(p.layoutId)
-  return layout ? layout.rects.slice(0, p.order.length) : []
+  if (!layout || layout.rects.length !== p.order.length) return null
+  if (p.tree && leaves(p.tree) === p.order.length) return p.tree
+  return layoutTree(layout)
 }
 
-/** Slot rects in canvas pixels for the current layout, in draw order. */
+const rectPoly = ([x, y, w, h]: number[]): Poly => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
+]
+
+/** Each panel's shape as canvas fractions. */
+export function panelPolys(p: Project): Poly[] {
+  const layout = layoutById(p.layoutId)
+  if (!layout || layout.rects.length !== p.order.length) return []
+  const tree = panelTree(p)
+  return tree ? treePolys(tree) : layout.rects.map(rectPoly)
+}
+
+/** Each panel's bounding box as canvas fractions. */
+export const panelFractions = (p: Project): Rect[] => panelPolys(p).map(bbox)
+
+/** Each panel's shape in canvas pixels, inset for the gaps between panels and around the edge. */
+export function slotPolys(p: Project, W: number, H: number): Poly[] {
+  const g = p.gap * (W / 1080)
+  if (!panelTree(p)) {
+    // Overlapping layouts (picture-in-picture): rect insets as before.
+    const layout = layoutById(p.layoutId)
+    return layout && layout.rects.length === p.order.length ? layout.rects.map((r) => rectPoly(slotRect(r, W, H, g))) : []
+  }
+  return panelPolys(p).map((poly) => inset(poly.map(([x, y]) => [x * W, y * H]), W, H, g / 2, g))
+}
+
+/** Slot bounding boxes in canvas pixels, in draw order. */
 export function slotRects(p: Project, W: number, H: number) {
-  const k = W / 1080
-  return panelFractions(p).map((r) => slotRect(r, W, H, p.gap * k))
+  return slotPolys(p, W, H).map(bbox)
 }
 
 type Placeable = Pick<MediaItem, 'zoom' | 'panX' | 'panY' | 'fit' | 'rotate'>
@@ -164,10 +196,12 @@ export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Ma
   ctx.fillStyle = paint(ctx, p.background, 0, 0, W, H)
   ctx.fillRect(0, 0, W, H)
   const radius = p.radius * (W / 1080)
-  slotRects(p, W, H).forEach((rect, i) => {
+  slotPolys(p, W, H).forEach((poly, i) => {
+    const rect = bbox(poly)
     const m = p.items.find((it) => it.id === p.order[i])
     ctx.save()
-    roundRect(ctx, rect[0], rect[1], rect[2], rect[3], radius)
+    ctx.beginPath()
+    polyPath(ctx, poly, radius)
     ctx.clip()
     const f = m && frames.get(m.id)
     if (m?.kind === 'color') {
@@ -180,16 +214,14 @@ export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Ma
       ctx.fillStyle = '#1c1c22'
       ctx.fillRect(rect[0], rect[1], rect[2], rect[3])
     }
-    ctx.restore()
     if (p.border > 0) {
-      const b = p.border * (W / 1080)
-      ctx.save()
-      roundRect(ctx, rect[0] + b / 2, rect[1] + b / 2, rect[2] - b, rect[3] - b, Math.max(0, radius - b / 2))
-      ctx.lineWidth = b
+      // A stroke twice as wide, clipped to the panel, leaves exactly `border` inside it.
+      ctx.lineWidth = p.border * (W / 1080) * 2
       ctx.strokeStyle = p.borderColor
+      ctx.lineJoin = 'round'
       ctx.stroke()
-      ctx.restore()
     }
+    ctx.restore()
   })
   for (const l of p.layers) {
     if (l.hidden) continue

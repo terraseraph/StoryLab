@@ -67,9 +67,9 @@ export function LayoutSheet({ project, onChange, onClose }: { project: Project; 
     <Sheet
       title="Layout"
       onClose={onClose}
-      extra={project.rects && (
-        <button className="chip ghost small" onClick={() => onChange({ ...project, rects: null })}>
-          Reset sizes
+      extra={project.tree && (
+        <button className="chip ghost small" onClick={() => onChange({ ...project, tree: null })}>
+          Reset dividers
         </button>
       )}
     >
@@ -85,7 +85,7 @@ export function LayoutSheet({ project, onChange, onClose }: { project: Project; 
           <motion.button
             key={l.id + project.aspect}
             className={`layout-thumb ${project.layoutId === l.id ? 'on' : ''}`}
-            onClick={() => onChange({ ...project, layoutId: l.id, rects: null })}
+            onClick={() => onChange({ ...project, layoutId: l.id, tree: null })}
             aria-label={l.name}
             aria-pressed={project.layoutId === l.id}
             initial={{ opacity: 0, y: 10 }}
@@ -93,13 +93,13 @@ export function LayoutSheet({ project, onChange, onClose }: { project: Project; 
             transition={{ ...SPRING, delay: i * 0.03 }}
             whileTap={{ scale: 0.94 }}
           >
-            <StoryThumb project={{ ...project, layoutId: l.id, rects: null }} width={66} />
+            <StoryThumb project={{ ...project, layoutId: l.id, tree: null }} width={66} />
             <span>{l.name}</span>
           </motion.button>
         ))}
       </div>
       <p className="hint">
-        {project.order.length > 1 ? 'Drag the round handles between panels to resize them. Hold a panel and drag it onto another to swap.' : 'Add more photos or videos for more layouts.'}
+        {project.order.length > 1 ? 'Drag a divider to resize panels; tap it, then drag its ends to tilt it comic-style. Hold a panel and drag it onto another to swap.' : 'Add more photos or videos for more layouts.'}
       </p>
     </Sheet>
   )

@@ -3,10 +3,12 @@
 import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
 import { AdjustSurface, type SurfaceSpec } from './AdjustSurface'
-import { gutters, layoutById, moveGutter, type Gutter, type Rect } from './layouts'
+import { Dividers } from './Dividers'
+import { layoutById } from './layouts'
 import { ASPECTS, type Layer, type MediaItem, type Project } from './model'
 import type { Player } from './player'
-import { layerBox, panelFractions, placeMedia, slotRects } from './render'
+import { layerBox, panelTree, placeMedia, slotPolys, slotRects } from './render'
+import { pointIn } from './split'
 
 export type Selection = { kind: 'slot'; index: number } | { kind: 'layer'; id: string } | null
 
@@ -107,11 +109,8 @@ export function Stage(props: Props) {
   }
 
   const slotAt = (p: Project, pt: Pt) => {
-    const rects = slotRects(p, W, H)
-    for (let i = rects.length - 1; i >= 0; i--) {
-      const [x, y, w, h] = rects[i]
-      if (pt.x >= x && pt.x <= x + w && pt.y >= y && pt.y <= y + h) return i
-    }
+    const polys = slotPolys(p, W, H)
+    for (let i = polys.length - 1; i >= 0; i--) if (pointIn(polys[i], [pt.x, pt.y])) return i
     return null
   }
 
@@ -292,43 +291,34 @@ export function Stage(props: Props) {
     end()
   }
 
-  // ---- gutter handles ----
-  const fr = panelFractions(project)
-  const gs = gutters(fr).filter((gt) => allGutters || (selection?.kind === 'slot' && [...gt.before, ...gt.after].includes(selection.index)))
-  const gd = useRef<{ g: Gutter; start: Rect[] } | null>(null)
-  const gutterDown = (e: RPointerEvent, gt: Gutter) => {
-    e.stopPropagation()
-    ;(e.target as Element).setPointerCapture(e.pointerId)
-    gd.current = { g: gt, start: panelFractions(projectRef.current) }
-    navigator.vibrate?.(8)
-    begin()
-  }
-  const gutterMove = (e: RPointerEvent) => {
-    const d = gd.current
-    if (!d) return
-    const r = canvasRef.current!.getBoundingClientRect()
-    const pos = d.g.axis === 'x' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height
-    live((p) => ({ ...p, rects: moveGutter(d.start, d.g, pos) }))
-  }
-  const gutterUp = () => {
-    if (!gd.current) return
-    gd.current = null
-    end()
-  }
-
   // ---- overlays (selection ring, swap target, snap guides) in CSS pixels ----
   const k = size.w / W
-  const rects = slotRects(project, W, H)
+  const polys = slotPolys(project, W, H)
   const rr = project.radius * (W / 1080) * k
-  const slotBox = (i: number) => {
-    const r = rects[i]
-    return r ? { left: r[0] * k, top: r[1] * k, width: r[2] * k, height: r[3] * k } : null
+  /** A panel's outline as an SVG path in CSS pixels (follows slanted panels and rounded corners). */
+  const slotPath = (i: number) => {
+    const poly = polys[i]
+    if (!poly) return null
+    const pts = poly.map(([x, y]) => [x * k, y * k])
+    const n = pts.length
+    if (rr <= 0) return `M${pts.map((p) => p.join(',')).join('L')}Z`
+    // Same corners as the canvas (arcTo with radius rr, capped at half of each edge).
+    let d = ''
+    pts.forEach((p, j) => {
+      const prev = pts[(j - 1 + n) % n]
+      const next = pts[(j + 1) % n]
+      const lp = Math.hypot(prev[0] - p[0], prev[1] - p[1])
+      const ln = Math.hypot(next[0] - p[0], next[1] - p[1])
+      const r = Math.min(rr, lp / 2, ln / 2)
+      const a = [p[0] + ((prev[0] - p[0]) * r) / lp, p[1] + ((prev[1] - p[1]) * r) / lp]
+      const c = [p[0] + ((next[0] - p[0]) * r) / ln, p[1] + ((next[1] - p[1]) * r) / ln]
+      d += `${j ? 'L' : 'M'}${a[0]},${a[1]}Q${p[0]},${p[1]} ${c[0]},${c[1]}`
+    })
+    return d + 'Z'
   }
   let ring: { left: number; top: number; width: number; height: number; rotate: number; radius: number; kind: string } | null = null
-  if (selection?.kind === 'slot' && !swap) {
-    const b = slotBox(selection.index)
-    if (b) ring = { ...b, rotate: 0, radius: rr, kind: 'slot' }
-  } else if (selection?.kind === 'layer') {
+  const slotRing = selection?.kind === 'slot' && !swap ? slotPath(selection.index) : null
+  if (selection?.kind === 'layer') {
     const l = project.layers.find((x) => x.id === selection.id)
     if (l && !l.hidden) {
       const { hw, hh } = layerBox(measure, l, project, W)
@@ -336,6 +326,7 @@ export function Stage(props: Props) {
     }
   }
   const layoutName = layoutById(project.layoutId)?.name
+  const tree = panelTree(project)
 
   return (
     <div className="stage" ref={boxRef}>
@@ -351,6 +342,15 @@ export function Stage(props: Props) {
           onContextMenu={(e) => e.preventDefault()}
           onWheel={onWheel}
         />
+        <svg className="rings" width={size.w} height={size.h}>
+          <AnimatePresence>
+            {slotRing && !surface && (
+              <motion.path key="slot" className="ring-path" initial={{ opacity: 0 }} animate={{ opacity: 1, d: slotRing }} exit={{ opacity: 0 }} transition={spring} />
+            )}
+          </AnimatePresence>
+          {swap && slotPath(swap.from) && <path className="ring-path lifting" d={slotPath(swap.from)!} />}
+          {swap && swap.over !== null && swap.over !== swap.from && slotPath(swap.over) && <path className="ring-path drop" d={slotPath(swap.over)!} />}
+        </svg>
         <AnimatePresence>
           {ring && !surface && (
             <motion.div
@@ -363,38 +363,17 @@ export function Stage(props: Props) {
             />
           )}
         </AnimatePresence>
-        {swap && slotBox(swap.from) && <motion.div className="ring lifting" style={{ ...slotBox(swap.from)!, borderRadius: rr }} initial={{ scale: 1 }} animate={{ scale: 0.96 }} transition={spring} />}
-        {swap && swap.over !== null && swap.over !== swap.from && slotBox(swap.over) && (
-          <motion.div className="ring drop" style={{ ...slotBox(swap.over)!, borderRadius: rr }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} />
+        {!surface && tree && (allGutters || selection?.kind === 'slot') && (
+          <Dividers
+            tree={tree}
+            width={size.w}
+            height={size.h}
+            show={allGutters ? 'all' : (selection as { index: number }).index}
+            onBegin={begin}
+            onLive={(t) => live((p) => ({ ...p, tree: t }))}
+            onEnd={end}
+          />
         )}
-        {!surface &&
-          gs.map((gt) => {
-            // Beside the selected panel (or the first panel it touches), so crossing gutters don't stack up.
-            const sel = selection?.kind === 'slot' && [...gt.before, ...gt.after].includes(selection.index) ? selection.index : gt.before[0]
-            const r = fr[sel]
-            const mid = r ? (gt.axis === 'x' ? r[1] + r[3] / 2 : r[0] + r[2] / 2) : (gt.from + gt.to) / 2
-            const along = mid * (gt.axis === 'x' ? size.h : size.w)
-            const at = gt.pos * (gt.axis === 'x' ? size.w : size.h)
-            const style = gt.axis === 'x' ? { left: at, top: along } : { left: along, top: at }
-            return (
-              <motion.div
-                key={`${gt.axis}${gt.before.join()}|${gt.after.join()}`}
-                className={`gutter ${gt.axis}`}
-                style={style}
-                initial={{ opacity: 0, scale: 0.5 }}
-                animate={{ opacity: 1, scale: 1 }}
-                whileTap={{ scale: 1.25 }}
-                transition={spring}
-                onPointerDown={(e) => gutterDown(e, gt)}
-                onPointerMove={gutterMove}
-                onPointerUp={gutterUp}
-                onPointerCancel={gutterUp}
-                aria-label="Drag to resize panels"
-                role="slider"
-                aria-valuenow={Math.round(gt.pos * 100)}
-              />
-            )
-          })}
         {guides.v && <div className="guide v" />}
         {guides.h && <div className="guide h" />}
         <AnimatePresence>
@@ -410,7 +389,7 @@ export function Stage(props: Props) {
               transition={spring}
             >
               {layoutName}
-              {project.rects ? ' · resized' : ''} <b>Change</b>
+              {project.tree ? ' · edited' : ''} <b>Change</b>
             </motion.button>
           )}
         </AnimatePresence>

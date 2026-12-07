@@ -345,8 +345,8 @@ export function App() {
         <LayoutPicker
           project={project}
           onClose={() => setScreen('edit')}
-          onPick={(layoutId, aspect, floating) => {
-            commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId), aspect }))
+          onPick={(layoutId, aspect, floating, tree) => {
+            commit((p) => ({ ...setLayout(floatItems(p, floating), layoutId, tree), aspect }))
             setScreen('edit')
           }}
         />

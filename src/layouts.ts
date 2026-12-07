@@ -1,10 +1,17 @@
 // Collage layouts. Each rect is [x, y, w, h] as fractions of the canvas; later rects draw on top (picture-in-picture).
+// Layouts that tile the canvas also have a tree of cuts (split.ts), which is what the dividers edit; comic and
+// manga layouts are defined directly as cuts with a tilt.
+import { bbox, rectsToTree, treePolys, type Node } from './split'
 
 export type Rect = [number, number, number, number]
 export interface Layout {
   id: string
   name: string
+  /** Each panel's bounding box (the panel itself is the tree's polygon when there is a tree). */
   rects: Rect[]
+  tree?: Node
+  /** Slanted comic-style panels: shown, but not auto-suggested. */
+  funky?: boolean
 }
 
 const grid = (cols: number, rows: number): Rect[] => {
@@ -53,10 +60,52 @@ const ALL: Layout[] = [
 
   { id: 'grid3x3', name: 'Grid', rects: grid(3, 3) },
   { id: 'centre3x3', name: 'Featured centre', rects: [[1 / 3, 1 / 3, 1 / 3, 1 / 3], ...grid(3, 3).filter((_, i) => i !== 4)] },
+  ...comics(),
 ]
+
+/** Comic and manga pages: slanted cuts. Slots are numbered in reading order. */
+function comics(): Layout[] {
+  let n = 0
+  const L = (): Node => ({ slot: n++ })
+  const X = (at: number, tilt: number, a: () => Node, b: () => Node): Node => {
+    const na = a()
+    return { axis: 'x', at, tilt, a: na, b: b() }
+  }
+  const Y = (at: number, tilt: number, a: () => Node, b: () => Node): Node => {
+    const na = a()
+    return { axis: 'y', at, tilt, a: na, b: b() }
+  }
+  const def = (id: string, name: string, make: () => Node): Layout => {
+    n = 0
+    const tree = make()
+    return { id, name, tree, funky: true, rects: treePolys(tree).map(bbox) }
+  }
+  return [
+    def('slash2', 'Slash', () => Y(0.5, 0.09, L, L)),
+    def('lean2', 'Lean', () => X(0.5, 0.13, L, L)),
+    def('comic3', 'Comic', () => Y(0.4, 0.05, L, () => X(0.5, 0.11, L, L))),
+    def('manga3', 'Manga', () => X(0.6, -0.09, L, () => Y(0.5, 0.07, L, L))),
+    def('action3', 'Action', () => Y(0.33, -0.06, L, () => Y(0.68, 0.08, L, L))),
+    def('comic4', 'Comic', () => Y(0.3, 0.04, L, () => Y(0.66, -0.05, L, () => X(0.45, 0.12, L, L)))),
+    def('manga4', 'Manga', () => Y(0.5, -0.06, () => X(0.4, 0.1, L, L), () => X(0.62, -0.1, L, L))),
+    def('action4', 'Action', () => X(0.55, 0.08, () => Y(0.45, 0.1, L, L), () => Y(0.55, -0.1, L, L))),
+    def('comic5', 'Comic', () => Y(0.34, 0.05, () => X(0.55, 0.1, L, L), () => Y(0.68, -0.04, L, () => X(0.4, -0.1, L, L)))),
+    def('manga5', 'Manga', () => X(0.62, -0.08, () => Y(0.5, 0.08, L, L), () => Y(0.33, 0.06, L, () => Y(0.66, -0.06, L, L)))),
+    def('comic6', 'Comic', () => Y(0.33, 0.04, () => X(0.5, 0.1, L, L), () => Y(0.66, -0.04, () => X(0.4, -0.1, L, L), () => X(0.6, 0.1, L, L)))),
+    def('manga6', 'Manga', () => Y(0.5, 0.05, () => X(0.38, 0.08, L, () => Y(0.25, -0.05, L, L)), () => X(0.6, -0.08, () => Y(0.75, 0.06, L, L), L))),
+  ]
+}
 
 export const layoutsFor = (n: number) => ALL.filter((l) => l.rects.length === n)
 export const layoutById = (id: string) => ALL.find((l) => l.id === id)
+
+const trees = new Map<string, Node | null>()
+/** The layout as cuts (its dividers), or null for overlapping layouts such as picture-in-picture. */
+export function layoutTree(l: Layout): Node | null {
+  if (l.tree) return l.tree
+  if (!trees.has(l.id)) trees.set(l.id, rectsToTree(l.rects))
+  return trees.get(l.id)!
+}
 
 /**
  * The layout whose slot shapes best fit the media in order (portrait clips to tall slots, landscape to wide ones),
@@ -68,7 +117,7 @@ export function bestLayout(mediaAspects: number[], canvasAspect: number): Layout
   let bestScore = Infinity
   options.forEach((l, i) => {
     // Prefer earlier (simpler) layouts on a near tie, and plain panels over overlapping ones unless clearly better.
-    let score = i * 0.05 + (l.id.startsWith('pip') ? 0.6 : 0)
+    let score = i * 0.05 + (l.id.startsWith('pip') ? 0.6 : 0) + (l.funky ? 0.9 : 0)
     l.rects.forEach(([, , w, h], k) => {
       score += Math.abs(Math.log(((w / h) * canvasAspect) / mediaAspects[k]))
     })
@@ -78,66 +127,6 @@ export function bestLayout(mediaAspects: number[], canvasAspect: number): Layout
     }
   })
   return best
-}
-
-/** A shared edge between panels that can be dragged to resize both sides. */
-export interface Gutter {
-  axis: 'x' | 'y'
-  /** Position along the axis, 0..1. */
-  pos: number
-  /** Panels whose right (or bottom) edge is this line. */
-  before: number[]
-  /** Panels whose left (or top) edge is this line. */
-  after: number[]
-  /** Extent along the other axis, for drawing the handle. */
-  from: number
-  to: number
-}
-
-const E = 0.002
-const MIN = 0.08
-
-/** Interior edges shared by panels on both sides. Overlapping layouts (picture-in-picture) have none. */
-export function gutters(rects: Rect[]): Gutter[] {
-  const out: Gutter[] = []
-  for (const axis of ['x', 'y'] as const) {
-    const a = axis === 'x' ? 0 : 1
-    const positions = new Set<number>()
-    rects.forEach((r) => {
-      const end = r[a] + r[a + 2]
-      if (end < 1 - E) positions.add(Math.round(end * 1e4) / 1e4)
-    })
-    for (const pos of positions) {
-      const before: number[] = []
-      const after: number[] = []
-      rects.forEach((r, i) => {
-        if (Math.abs(r[a] + r[a + 2] - pos) < E) before.push(i)
-        if (Math.abs(r[a] - pos) < E) after.push(i)
-      })
-      if (!before.length || !after.length) continue
-      const b = 1 - a
-      const all = [...before, ...after].map((i) => rects[i])
-      out.push({ axis, pos, before, after, from: Math.min(...all.map((r) => r[b])), to: Math.max(...all.map((r) => r[b] + r[b + 2])) })
-    }
-  }
-  return out
-}
-
-/** Move a gutter to `pos`, resizing the panels on both sides (each keeps at least MIN of the canvas). */
-export function moveGutter(rects: Rect[], g: Gutter, pos: number): Rect[] {
-  const a = g.axis === 'x' ? 0 : 1
-  const lo = Math.max(...g.before.map((i) => rects[i][a] + MIN))
-  const hi = Math.min(...g.after.map((i) => rects[i][a] + rects[i][a + 2] - MIN))
-  const p = Math.max(lo, Math.min(hi, pos))
-  return rects.map((r, i) => {
-    const n = [...r] as Rect
-    if (g.before.includes(i)) n[a + 2] = p - r[a]
-    if (g.after.includes(i)) {
-      n[a + 2] = r[a] + r[a + 2] - p
-      n[a] = p
-    }
-    return n
-  })
 }
 
 /** Slot rect in canvas pixels. `gap` separates slots and the canvas edge. */

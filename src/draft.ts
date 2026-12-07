@@ -64,7 +64,7 @@ export async function loadDraft(): Promise<{ project: Project; missing: number }
       ...p,
       items,
       order: p.order.filter((id) => ok.includes(id)),
-      rects: p.order.every((id) => ok.includes(id)) ? p.rects : null,
+      tree: p.order.every((id) => ok.includes(id)) ? p.tree : null,
       layers: p.layers.filter((l) => l.type === 'text' || ok.includes(l.itemId)),
       audioFrom: p.audioFrom && ok.includes(p.audioFrom) ? p.audioFrom : null,
       music: p.music && resource(p.music.id) ? p.music : null,

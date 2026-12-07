@@ -1,5 +1,5 @@
 // The project document: everything needed to redraw or re-export a story. Media bytes live separately (media.ts).
-import type { Rect } from './layouts'
+import type { Node } from './split'
 
 export type Aspect = '9:16' | '4:5' | '1:1' | '16:9'
 
@@ -105,8 +105,8 @@ export interface Project {
   v: 3
   aspect: Aspect
   layoutId: string
-  /** Panel sizes after gutter drags; null = the layout's own. */
-  rects: Rect[] | null
+  /** The panels' dividers after you've moved or tilted them; null = the layout's own. */
+  tree: Node | null
   /** Gap between and around slots, in px at 1080 wide. */
   gap: number
   /** Corner radius of slots, in px at 1080 wide. */
@@ -145,7 +145,7 @@ export function emptyProject(): Project {
     v: 3,
     aspect: '9:16',
     layoutId: '',
-    rects: null,
+    tree: null,
     gap: 0,
     radius: 0,
     background: '#0b0b0f',
@@ -167,7 +167,7 @@ export function emptyProject(): Project {
 
 export const ITEM_DEFAULTS = { zoom: 1, panX: 0, panY: 0, fit: 'cover', rotate: 0, flip: false, look: null } as const
 
-type OldProject = Partial<Project> & { texts?: Omit<TextLayer, 'type'>[]; stillDuration?: number }
+type OldProject = Partial<Project> & { texts?: Omit<TextLayer, 'type'>[]; stillDuration?: number; rects?: unknown }
 
 /** Bring an older saved project up to the current shape. */
 export function normalize(old: Project): Project {
@@ -177,8 +177,8 @@ export function normalize(old: Project): Project {
   const items = (p.items ?? []).map((m) => ({ ...ITEM_DEFAULTS, ...m }))
   const hasVideo = items.some((m) => m.kind === 'video')
   const duration = p.duration !== undefined ? p.duration : !hasVideo && p.stillDuration && p.stillDuration !== 5 ? p.stillDuration : null
-  const { texts: _t, stillDuration: _s, ...rest } = p
-  return { ...base, ...rest, v: 3, items, layers, duration }
+  const { texts: _t, stillDuration: _s, rects: _r, ...rest } = p
+  return { ...base, ...rest, v: 3, items, layers, duration, tree: p.tree ?? null }
 }
 
 /** Display size after the item's own rotation. */

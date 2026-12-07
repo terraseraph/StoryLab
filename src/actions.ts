@@ -15,6 +15,7 @@ import {
   type TextLayer,
 } from './model'
 import { panelFractions } from './render'
+import type { Node } from './split'
 
 const canvasAspect = (p: Project) => ASPECTS[p.aspect][0] / ASPECTS[p.aspect][1]
 
@@ -22,12 +23,12 @@ const canvasAspect = (p: Project) => ASPECTS[p.aspect][0] / ASPECTS[p.aspect][1]
 function relayout(p: Project): Project {
   const layout = layoutById(p.layoutId)
   if (layout && layout.rects.length === p.order.length) return p
-  if (!p.order.length) return { ...p, layoutId: '', rects: null }
+  if (!p.order.length) return { ...p, layoutId: '', tree: null }
   const aspects = p.order.map((id) => {
     const m = p.items.find((it) => it.id === id)!
     return m.kind === 'color' ? canvasAspect(p) : turned(m).w / turned(m).h
   })
-  return { ...p, layoutId: bestLayout(aspects, canvasAspect(p)).id, rects: null }
+  return { ...p, layoutId: bestLayout(aspects, canvasAspect(p)).id, tree: null }
 }
 
 export const roomLeft = (p: Project) => MAX_ITEMS - p.items.length
@@ -83,7 +84,7 @@ export function floatItems(p: Project, ids: string[]): Project {
     rotation: 0,
     opacity: 1,
   }))
-  return { ...p, order: p.order.filter((o) => !ids.includes(o)), layoutId: '', rects: null, layers: [...p.layers, ...layers] }
+  return { ...p, order: p.order.filter((o) => !ids.includes(o)), layoutId: '', tree: null, layers: [...p.layers, ...layers] }
 }
 
 /** Take a panel out of the layout and float it where it was. */
@@ -132,8 +133,7 @@ export const updateItem = (p: Project, id: string, patch: Partial<MediaItem>): P
 })
 
 export const setAspect = (p: Project, aspect: Aspect): Project => ({ ...p, aspect })
-export const setLayout = (p: Project, layoutId: string): Project => ({ ...p, layoutId, rects: null })
-export const setRects = (p: Project, rects: Rect[]): Project => ({ ...p, rects })
+export const setLayout = (p: Project, layoutId: string, tree: Node | null = null): Project => ({ ...p, layoutId, tree })
 
 /**
  * A new text layer. With `at` (a panel's rect as fractions) it lands as a caption near that panel's bottom;

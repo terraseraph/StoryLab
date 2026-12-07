@@ -5,11 +5,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { floatItems } from './actions'
 import { Icon } from './icons'
-import { bestLayout, layoutsFor } from './layouts'
+import { Dividers } from './Dividers'
+import { bestLayout, layoutById, layoutsFor, layoutTree } from './layouts'
 import { resource } from './media'
 import { ASPECTS, turned, type Aspect, type MediaItem, type Project } from './model'
 import { Player } from './player'
 import { cssFill } from './render'
+import type { Node } from './split'
 import { SPRING, StoryThumb } from './Sheets'
 
 function LiveCard({ project, width }: { project: Project; width: number }) {
@@ -18,6 +20,7 @@ function LiveCard({ project, width }: { project: Project; width: number }) {
   const height = Math.round((width * H) / W)
   const latest = useRef(project)
   latest.current = project
+  const player = useRef<Player | null>(null)
   const key = `${project.layoutId}|${project.order.join()}|${project.layers.length}`
   // One small silent player per live card; rebuilt only when the layout, media split, shape or size changes.
   useEffect(() => {
@@ -26,11 +29,19 @@ function LiveCard({ project, width }: { project: Project; width: number }) {
     c.width = Math.round(width * dpr)
     c.height = Math.round(height * dpr)
     const pl = new Player()
+    player.current = pl
     pl.attach(c)
     pl.setProject(latest.current)
     pl.play({ silent: true })
-    return () => pl.detach()
+    return () => {
+      pl.detach()
+      player.current = null
+    }
   }, [key, project.aspect, width, height])
+  // Divider drags redraw without restarting playback.
+  useEffect(() => {
+    player.current?.setProject(project)
+  }, [project])
   return <canvas ref={ref} style={{ width, height }} />
 }
 
@@ -64,7 +75,7 @@ function MediaChip({ item, floating, onToggle }: { item: MediaItem; floating: bo
 
 export function LayoutPicker({ project, onPick, onClose }: {
   project: Project
-  onPick: (layoutId: string, aspect: Aspect, floating: string[]) => void
+  onPick: (layoutId: string, aspect: Aspect, floating: string[], tree: Node | null) => void
   onClose: () => void
 }) {
   const [aspect, setAspect] = useState<Aspect>(project.aspect)
@@ -89,6 +100,11 @@ export function LayoutPicker({ project, onPick, onClose }: {
   const startIndex = Math.max(0, layouts.findIndex((l) => l.id === (aspect === project.aspect && project.layoutId && !floating.length ? project.layoutId : suggested)))
   const [active, setActive] = useState(startIndex)
   const scroller = useRef<HTMLDivElement>(null)
+  // Dividers moved or tilted on the layout in the middle; a different layout starts fresh.
+  const [tree, setTree] = useState<Node | null>(null)
+  // A divider drag ends with a release over the card; that isn't a tap on the card.
+  const dividerAt = useRef(0)
+  useEffect(() => setTree(null), [active, aspect, n])
 
   // Card size: as big as fits, phone first (leaving room for the media row).
   const [box, setBox] = useState({ w: 360, h: 600 })
@@ -122,7 +138,7 @@ export function LayoutPicker({ project, onPick, onClose }: {
     navigator.vibrate?.(6)
     setFloating((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]))
   }
-  const use = () => pick && onPick(pick.id, aspect, floating)
+  const use = () => pick && onPick(pick.id, aspect, floating, tree)
 
   return (
     <motion.div className="picker" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
@@ -145,20 +161,28 @@ export function LayoutPicker({ project, onPick, onClose }: {
       </div>
       <div className="picker-track" ref={scroller} onScroll={onScroll} style={{ ['--pad' as string]: `calc(50% - ${cardW / 2}px)` }}>
         {layouts.map((l, i) => {
-          const p = { ...base, layoutId: l.id, rects: null }
           const on = i === active
+          const p = { ...base, layoutId: l.id, tree: on ? tree : null }
+          const layout = layoutById(l.id)
+          const cuts = on && layout ? (tree ?? layoutTree(layout)) : null
+          const cardH = Math.round((cardW * H) / W)
           return (
             <motion.button
               key={`${l.id}|${aspect}|${n}`}
               className={`picker-card ${on ? 'on' : ''}`}
               style={{ width: cardW }}
-              onClick={() => (on ? use() : go(i))}
+              onClick={(e) => {
+                if ((e.target as Element).closest('.dividers') || performance.now() - dividerAt.current < 450) return
+                if (on) use()
+                else go(i)
+              }}
               initial={{ opacity: 0, y: 30, scale: 0.9 }}
               animate={{ opacity: on ? 1 : 0.55, y: 0, scale: on ? 1 : 0.9 }}
               transition={{ ...SPRING, delay: Math.min(i, 4) * 0.04 }}
               whileTap={{ scale: on ? 0.97 : 0.88 }}
             >
               {on ? <LiveCard project={p} width={cardW} /> : <StoryThumb project={p} width={cardW} layers />}
+              {cuts && <Dividers tree={cuts} width={cardW} height={cardH} show="all" onBegin={() => (dividerAt.current = performance.now())} onLive={setTree} onEnd={() => (dividerAt.current = performance.now())} />}
               {l.id === suggested && n > 0 && <span className="badge">Suggested</span>}
             </motion.button>
           )
@@ -175,6 +199,7 @@ export function LayoutPicker({ project, onPick, onClose }: {
             ))}
           </div>
         )}
+        {pick?.id && <p className="picker-media-hint">Drag a divider to resize · tap it, then drag its ends to tilt</p>}
         {media.length > 0 && (
           <div className="picker-media">
             <p className="picker-media-hint">
