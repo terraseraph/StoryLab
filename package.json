@@ -1,0 +1,33 @@
+{
+  "name": "storylab",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Mobile-first PWA that turns photos and videos into one shareable story video.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc -p .",
+    "icons": "pwa-assets-generator --preset minimal-2023 public/icon.svg"
+  },
+  "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.5",
+    "idb-keyval": "^6.3.0",
+    "libheif-js": "^1.23.5",
+    "mediabunny": "^1.66.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "5.9",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

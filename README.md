@@ -1,68 +1,112 @@
 # StoryLab
 
-**Compose a story from photos, videos and graphics, then share it as one video.**
+**Photos and videos in, one story video out.** A phone-first web app (PWA) for making collage videos and
+Story-style edits, rendered to MP4 on the device and handed straight to the share sheet.
 
-StoryLab is a standalone, phone-first PWA for the final step of the media workflow. Capture with ShotDrop, develop photos in ShotLab, and bring the finished media into StoryLab to assemble share-ready Stories, reels, recaps, and before-and-afters. Camera-roll import works on its own. A later handoff can make sending selected exports from ShotLab a single action.
+**Live:** https://terraseraph.github.io/StoryLab/ (open it on your phone, then *Add to Home Screen*).
 
-## The editor
+It's the last step of the ShotDrop → ShotLab → StoryLab workflow, and it works on its own with the camera roll.
+The feel it aims for: the grid-collage video makers, the speed of an Instagram Story editor, and Canva's
+"pick a layout, it just looks right". The look, icons and layouts are StoryLab's own.
 
-1. **Add media.** Select photos and videos together from the device, paste or drop files on desktop, or add another item at any time. One item fills the canvas. A batch opens in a suggested layout based on count and orientation, with the user's selection order preserved.
-2. **Arrange.** Start in a 9:16 Story canvas and swipe through live layout previews made from your own media. Drag to swap slots, pinch to reframe, or lift any item out of its slot to position it freely. A layout change keeps independent overlays, clip edits, and source media intact. Undo restores the prior arrangement.
-3. **Style.** Tap an item for its controls. Apply an individual look or a whole-story grade, add typography, stickers, drawing, or music, and reorder everything from a layer drawer.
-4. **Share.** Play the entire story in a clean preview, choose the output quality, and render one MP4 on-device. Open the system share sheet where file sharing is supported and offer Save video everywhere the export works. A photo-only composition also renders as a video.
+## What it does today
 
-### Full-screen, gesture-first controls
-
-- Use an edge-to-edge canvas with dimmed controls near the edges, away from device and export safe areas. Keep Add, Layers, Undo, Preview, and Export within reach. Use original StoryLab iconography, spacing, and panels that fit the ShotLab family. Only the composition appears in export.
-- Tap visible content to select its topmost unlocked layer. Drag to move a free layer or swap two slots in layout mode. Pinch to scale and twist to rotate. In Crop mode, those gestures reframe the media inside its mask. Snap to edges, centre lines, and other objects with temporary guides. Use explicit move, scale, and rotate controls as accessible alternatives.
-- Reuse ShotLab's documented adjustment gestures. In Looks or Adjust mode, slide sideways to change the active value, slide vertically to switch settings, and show only the active setting. Tap empty canvas or use Preview to hide controls. Hold the compare control to see the unfiltered version. Mode boundaries keep adjustment swipes from moving layers.
-- Tap a video for trim, cover frame, crop, fit, volume, mute, and end behaviour. Tap a photo for crop, fit, looks, and replacement. Both support the same geometry, masks, filters, and stack commands. Use a layer list to select buried objects, rename, duplicate, lock, hide, delete, and move forward or backward. Group layers for common transforms in the expanded editor.
-- Provide large touch targets and safe-area insets, plus keyboard selection, arrow-key nudging, accessible tool names, and a reduced-motion preview option.
-
-## Layouts and composition
-
-| Area | Planned tools |
+| Step | What you get |
 | --- | --- |
-| Canvas formats | 9:16 Story, 4:5 portrait, 3:4 portrait, 1:1 square, 16:9 landscape, and a custom ratio in the expanded editor |
-| Auto layout | Full bleed, two/three/four stacked, two side by side, three columns, 2×2, 2×3, 3×2, 3×3, and featured-centre grids |
-| Featured templates | Large top with two or three below, large left or right with smaller panes, picture-in-picture and reaction overlays, before/after splits, polaroid frames, and scrapbook arrangements |
-| Template editing | Live previews, slot swap, cover/contain, individual crop offsets, corner radius, adjustable margins and gaps, borders, solid/gradient/image/blurred backgrounds |
-| Freeform | Move, resize, rotate, flip, crop each edge, duplicate, overlap, set opacity, and reorder any photo or video; switch between slots and free layers on the same canvas |
-| Looks | Media-only grade across the canvas, an optional effect over the complete composition, and per-layer looks with intensity. Include basic light and colour controls and investigate importing compatible ShotLab .cube exports |
-| Story elements | Editable text styles, colour, alignment and backgrounds; shapes, arrows, emoji, stickers, GIFs, cutouts, imported transparent graphics, freehand brushes and eraser |
-| Sharing elements | Date, time and manually supplied location labels, captions, @mentions, hashtags, link cards and QR overlays; visual poll, question and countdown cards for composing prompts |
-| Audio | Use one clip's sound or mute for the first release. Expand to local music and voiceover, per-clip mix, music in-point, fades, and simple ducking |
-| Finish | Rendered cover frame, optional JPEG/PNG still, and later transparent WebM when the selected browser and codec support it |
+| **Add** | Pick up to 9 photos and videos at once (JPEG, PNG, WebP, HEIC, MP4, MOV, WebM). Your selection order is kept. |
+| **Auto layout** | The layout is chosen to fit your media: portrait clips go into tall slots, landscape into wide ones. 26 layouts for 1–9 items, including grids, stacks, big top/left, picture-in-picture, reaction, brick and featured centre. |
+| **Layout picker** | Each preview is drawn from your own media. Canvas sizes: 9:16, 4:5, 1:1, 16:9. |
+| **Arrange** | Drag inside a tile to reframe it, pinch to zoom, hold and drag one tile onto another to swap. |
+| **Per clip** | Trim (filmstrip and handles), loop or hold the last frame, use this clip's sound, refit, replace, remove. |
+| **Text** | Four fonts, plain/label/outline styles, eight colours. Drag to move, pinch to scale, twist to rotate. It snaps to the centre lines and to level. |
+| **Style** | Background colour (presets or any colour), spacing between tiles, corner radius, and story length for photo-only stories. |
+| **Sound** | Pick which clip's sound plays, or none. |
+| **Undo** | Undo and redo for every edit; each gesture is one step. |
+| **Drafts** | The story autosaves on the device (IndexedDB) and survives a reload or app switch. |
+| **Export** | MP4, H.264 at 30 fps, AAC sound, 1080p or 720p, with progress and Cancel. |
+| **Share** | The system share sheet (Instagram, TikTok, Messages, Photos…) where the browser can share files; *Save video* everywhere. |
 
-Elements such as links, mentions, polls, and countdowns render as graphics in the video. Add live actions in the destination app if it supports them. Animated stickers, captions, text, and simple entrance effects should render into the exported video. Use bundled original or appropriately licensed assets and user-supplied audio.
+Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, arrows to nudge text, Enter to edit it,
+Delete to remove it.
 
-## Playback and export
+## How it works
 
-- All media starts together by default. Photos and static elements stay visible throughout. The default duration follows the longest trimmed video, with a short starting duration for stills-only projects. Offer shortest-clip and custom duration, and per-clip freeze, loop, or clear when a short clip ends. Preserve the user's chosen audio source and handle its end independently from the picture.
-- Keep clip trims in the selected clip's panel, with start/end handles and a shared play/pause and scrub control for review. Reserve the advanced timeline for sequencing, clip offsets, split edits, and keyframes in a later release.
-- Target 1080×1920 at 30 fps for 9:16 with H.264 MP4 and AAC when audio is enabled. Provide a 720p option and use the selected aspect ratio for other outputs. Show progress, allow cancellation, and retain the draft when a render fails. Support share-sheet delivery after rendering and retain a download fallback.
-- Start with JPEG, PNG, WebP, and common H.264 MP4/MOV inputs. Test HEIC, HEVC MOV, WebM, animated GIF, portrait rotation metadata, variable frame rates, HDR-to-SDR, and mixed audio tracks on target devices before advertising support. Show actionable feedback for media the device cannot decode.
+- **One renderer.** `src/render.ts` draws a frame of the story onto a canvas. The live preview and the export
+  both call it, so the export matches what you saw.
+- **Downscale by slot.** A clip is never decoded bigger than the tile it fills (`decodeWidth` in `src/media.ts`).
+  In a 3×3 grid on a 1080-wide story, each clip decodes at about 360 px wide, so nine 4K clips cost roughly the same as one.
+  The preview goes further and decodes at the on-screen size. Decoders are re-chosen only when a tile needs at
+  least 2× more or less detail, so pinching doesn't thrash them.
+- **Decode and encode** use [Mediabunny](https://mediabunny.dev) on top of WebCodecs (hardware-accelerated on phones).
+  Each clip is one sequential frame stream (`VideoStream`): playing forward steps the decoder, and seeking restarts it.
+- **WebAssembly fills the gaps,** loaded only on devices that need it:
+  - **AAC audio**, via `@mediabunny/aac-encoder` (FFmpeg's encoder as WASM), on browsers whose WebCodecs can't encode AAC (Safari, Firefox).
+  - **HEIC photos**, via `libheif-js`, on browsers that can't decode HEIC natively. Safari decodes them itself.
+- **PWA**: installable, and works offline after the first visit (the service worker caches the app and the WASM).
+  Everything runs on the device; nothing is uploaded.
 
-## Engineering plan
+```
+src/
+  model.ts       project document (items, slot order, texts, sound, style)
+  layouts.ts     the 26 layouts and best-fit picking
+  render.ts      drawStory(): shared by preview and export
+  media.ts       import, HEIC fallback, decode-size rule, VideoStream
+  compositor.ts  one downscaled decoder per visible clip
+  player.ts      live preview loop and sound sync
+  export.ts      frame-by-frame MP4 encode, share and save
+  draft.ts       autosave in IndexedDB
+  Stage.tsx      canvas gestures
+  Sheets.tsx     layout / style / sound / trim / text / export panels
+  App.tsx        screens and docks
+```
 
-- **Project document.** Version a local document with canvas settings, a media bin, ordered layers, template slot assignments, per-layer transforms and effects, source trim, end behaviour, and project audio. Keep original assets separate from edits. Use stable IDs for replacement and ordering, and reserved time fields for later offsets. Persist local drafts and media blobs with IndexedDB or OPFS where suitable. Recover missing media by relinking.
-- **Rendering.** Start with a shared composition model and rendering functions for preview and export. Use Canvas for clipping, transforms, text and layer ordering. Prototype GPU-backed filters as needed. Advance video frames and audio from one project clock, and render export frames at explicit timestamps. Keep preview and output aligned on crop, masks, colours, fonts, boundaries, and layer order.
-- **Encoding.** Prototype WebCodecs and Mediabunny for local decode, encoding and MP4 assembly. Probe supported codec configurations before export. Move rendering and encoding off the UI thread where supported. Evaluate targeted WASM decoders or encoders for gaps that matter on real devices. Keep those modules lazy-loaded and bound frame queues and memory use so multiple phone clips can render reliably.
-- **PWA.** Static HTTPS deployment, installable shell, offline reopening after initial caching, and local media processing. Verify browser and installed-PWA behaviour separately on Android Chrome and iPhone Safari, then desktop. Preserve original files on import and export.
-- **Pipeline handoff.** Use ordinary file exports first. Later support opening selected ShotLab renders using file sharing or a deliberate integration. Keep capture, development, and composition independently usable.
+## Tested
 
-## Delivery milestones
-
-| Milestone | Exit criteria |
+| Where | Result |
 | --- | --- |
-| Export prototype | Render three overlapping portrait/landscape phone clips and a still into one local 1080p MP4 with a clean composite and audible, synced selected audio on the target Android and iPhone browsers. Record output time, peak memory, supported inputs, and share/download behaviour |
-| First usable editor | Mixed import, auto layouts, freeform, layer ordering, per-video trim and audio selection, project and layer looks, text, stickers, undo/redo, draft recovery, and share-ready MP4. Test a three-clip camera-roll-to-share workflow against a 30-second target on reference devices |
-| Full story toolkit | Expand templates to nine media slots subject to device validation, add the remaining layout treatments, overlay tools and animation, local music/voiceover, captions, accessibility polish, and upstream handoff |
-| Advanced timing | Add timeline sequencing, start offsets, keyframes, and transitions on top of the same project document and renderer |
+| Edge (Chromium), Windows desktop, automated | Import of 2 videos and a photo, auto layout, layout switch, text, playback, export. Output: 1080×1920 H.264, 120 frames, AAC 48 kHz, 4.0 s, in 0.9 s. Pan, long-press swap, trim, undo/redo and draft restore all pass. 9 clips: 1080p export in 1.5 s. |
+| Android Chrome, real phone | Next: see the device checklist |
+| iPhone Safari and installed PWA | Next: see the device checklist |
 
-Verify with mixed media, overlapping layers, differing clip lengths, silent videos, replacement and layout undo, interruption during export, app reopen, and photo-only video. Check exported playback and audio sync outside the editor, including the OS share sheet and target social apps. Record which mobile inputs or output options still need a fallback.
+### Device checklist (run on one Android and one iPhone)
 
-## References
+1. Pick 3 camera-roll videos (one iPhone HEVC HDR clip, one landscape, one portrait) and one HEIC photo. All four open.
+2. Play the preview. It is smooth, with sound from the first clip.
+3. Export at 1080p. It completes; note the time. Cancel part-way through also works.
+4. Share to Instagram Stories and to Messages. Both accept the file, and the sound is in sync.
+5. Save video. The file lands in Photos (iOS) or Downloads (Android) and plays.
+6. Swipe the app away and reopen it. *Continue your story* brings the draft back.
+7. Nine clips at 1080p: the export completes without the tab reloading.
 
-- [ShotLab](https://github.com/terraseraph/ShotLab) documents the mobile gesture model and upstream photo workflow.
-- [WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API) and [Mediabunny media writing](https://mediabunny.dev/guide/writing-media-files) describe the browser export building blocks.
+A device that fails step 1 for HEVC shows the codec name in the error message. That device then needs a WASM
+HEVC decoder, which is the next WASM module to add.
+
+## Next, in order
+
+1. **Real-device pass** using the checklist above. Fix what it finds.
+2. **Looks**: a whole-story colour grade and per-clip looks, written as WebGL shaders so they work the same in
+   Safari (Canvas `filter` isn't reliable there). Import ShotLab `.cube` LUTs.
+3. **Stickers and drawing**: emoji, shapes, arrows, freehand brush, all drawn by the shared renderer.
+4. **Music and voiceover**: a local audio file or a recording, mixed with the clip sound, plus fades.
+5. **Free layers**: lift a tile out of the grid and place, scale and rotate it anywhere; layer list with lock and hide.
+6. **Templates**: polaroid, scrapbook and before/after splits, with borders and blurred backgrounds.
+7. **Render in a worker** (OffscreenCanvas) so the UI stays responsive during long exports.
+8. **ShotLab handoff**: send selected ShotLab exports straight into a new story.
+9. **Timeline**: clip offsets, sequencing, transitions and keyframes, built on the same project document.
+
+## Develop
+
+```bash
+npm install
+npm run dev        # http://localhost:5173, also on your LAN (--host)
+npm run build      # typecheck + production build in dist/
+npm run icons      # regenerate PWA icons from public/icon.svg
+```
+
+WebCodecs needs a secure context: use `localhost`, or HTTPS on a phone (the GitHub Pages deploy, or a tunnel).
+Every push to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`.
+
+## Licences
+
+StoryLab is MIT. Bundled: Mediabunny (MPL-2.0), @mediabunny/aac-encoder (MPL-2.0; contains FFmpeg, LGPL),
+libheif-js (LGPL-3.0), React (MIT), idb-keyval (Apache-2.0).
