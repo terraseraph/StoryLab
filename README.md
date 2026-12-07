@@ -3,7 +3,7 @@
 **Photos and videos in, one story video out.** A phone-first web app (PWA) for making collage videos and
 Story-style edits, rendered to MP4 on the device and handed straight to the share sheet.
 
-**Live:** https://terraseraph.github.io/StoryLab/ (open it on your phone, then *Add to Home Screen*).
+**Live:** https://storylab.terraseraph.net (open it on your phone, then *Add to Home Screen*).
 
 It's the last step of the ShotDrop → ShotLab → StoryLab workflow, and it works on its own with the camera roll.
 The feel it aims for: the grid-collage video makers, the speed of an Instagram Story editor, and Canva's
