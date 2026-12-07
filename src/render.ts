@@ -1,6 +1,6 @@
 // One drawing function for both the live preview and the export, so what you see is what you get.
-import { layoutById, slotRect } from './layouts'
-import { turned, type MediaItem, type Project, type TextLayer } from './model'
+import { layoutById, slotRect, type Rect } from './layouts'
+import { isGradient, turned, type Layer, type MediaItem, type MediaLayer, type Project, type TextLayer } from './model'
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -10,12 +10,17 @@ export interface Frame {
   height: number
 }
 
+/** Panel rects as fractions: the layout's own, or the user's resized ones. */
+export function panelFractions(p: Project): Rect[] {
+  if (p.rects && p.rects.length === p.order.length) return p.rects
+  const layout = layoutById(p.layoutId)
+  return layout ? layout.rects.slice(0, p.order.length) : []
+}
+
 /** Slot rects in canvas pixels for the current layout, in draw order. */
 export function slotRects(p: Project, W: number, H: number) {
-  const layout = layoutById(p.layoutId)
-  if (!layout) return []
   const k = W / 1080
-  return layout.rects.slice(0, p.order.length).map((r) => slotRect(r, W, H, p.gap * k))
+  return panelFractions(p).map((r) => slotRect(r, W, H, p.gap * k))
 }
 
 type Placeable = Pick<MediaItem, 'zoom' | 'panX' | 'panY' | 'fit' | 'rotate'>
@@ -38,17 +43,24 @@ export function placeMedia(m: Placeable, fw: number, fh: number, rect: number[])
   return { dx: rx - (ox * (m.panX + 1)) / 2, dy: ry - (oy * (m.panY + 1)) / 2, dw, dh, ox, oy }
 }
 
-/** Overflow of an item in its slot, from its metadata size (for gestures, before a frame exists). */
-export function overflow(m: MediaItem, rect: number[]) {
-  const { w, h } = turned({ ...m, rotate: 0 })
-  return placeMedia(m, w, h, rect)
-}
-
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   if (r <= 0) ctx.rect(x, y, w, h)
   else ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2))
 }
+
+/** A fill style for '#rrggbb' or 'linear(#a,#b)' (diagonal across the given box). */
+export function paint(ctx: Ctx, fill: string, x: number, y: number, w: number, h: number): string | CanvasGradient {
+  if (!isGradient(fill)) return fill
+  const [a, b] = fill.slice(7, -1).split(',')
+  const g = ctx.createLinearGradient(x, y, x + w, y + h)
+  g.addColorStop(0, a)
+  g.addColorStop(1, b)
+  return g
+}
+
+/** CSS for the same fill, for swatches. */
+export const cssFill = (fill: string) => (isGradient(fill) ? `linear-gradient(135deg, ${fill.slice(7, -1)})` : fill)
 
 export const FONTS: Record<TextLayer['font'], string> = {
   sans: '800 {s}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
@@ -66,6 +78,18 @@ export function textBox(ctx: Ctx, t: TextLayer, W: number) {
   const w = Math.max(...lines.map((l) => ctx.measureText(l).width), size * 0.5)
   const pad = t.style === 'pill' ? size * 0.4 : size * 0.15
   return { size, lines, lh, hw: w / 2 + pad, hh: (lines.length * lh) / 2 + pad * 0.6 }
+}
+
+/** Half-size of a floating media layer in canvas pixels, before rotation. */
+export function mediaBox(l: MediaLayer, m: MediaItem | undefined, W: number) {
+  const { w, h } = m ? turned(m) : { w: 1, h: 1 }
+  const hw = (l.scale * W) / 2
+  return { hw, hh: (hw * h) / w }
+}
+
+/** Half-size of any layer, before rotation. */
+export function layerBox(ctx: Ctx, l: Layer, p: Project, W: number) {
+  return l.type === 'text' ? textBox(ctx, l, W) : mediaBox(l, p.items.find((m) => m.id === l.itemId), W)
 }
 
 function drawText(ctx: Ctx, t: TextLayer, W: number, H: number) {
@@ -99,31 +123,59 @@ function isLight(hex: string) {
   return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 160
 }
 
+/** Draw a frame into a box, honouring the item's own quarter turns and flip. */
+function drawFrame(ctx: Ctx, m: MediaItem, f: Frame, dx: number, dy: number, dw: number, dh: number) {
+  ctx.imageSmoothingQuality = 'high'
+  if (!m.rotate && !m.flip) {
+    ctx.drawImage(f.source, dx, dy, dw, dh)
+    return
+  }
+  const q = m.rotate === 90 || m.rotate === 270
+  ctx.save()
+  ctx.translate(dx + dw / 2, dy + dh / 2)
+  ctx.rotate((m.rotate * Math.PI) / 180)
+  if (m.flip) ctx.scale(q ? 1 : -1, q ? -1 : 1)
+  const w = q ? dh : dw
+  const h = q ? dw : dh
+  ctx.drawImage(f.source, -w / 2, -h / 2, w, h)
+  ctx.restore()
+}
+
+function drawMediaLayer(ctx: Ctx, l: MediaLayer, p: Project, W: number, H: number, frames: Map<string, Frame>) {
+  const m = p.items.find((it) => it.id === l.itemId)
+  if (!m) return
+  const { hw, hh } = mediaBox(l, m, W)
+  ctx.save()
+  ctx.globalAlpha = l.opacity
+  ctx.translate(l.x * W, l.y * H)
+  ctx.rotate(l.rotation)
+  if (m.kind === 'color') {
+    ctx.fillStyle = paint(ctx, m.color ?? '#fff', -hw, -hh, hw * 2, hh * 2)
+    ctx.fillRect(-hw, -hh, hw * 2, hh * 2)
+  } else {
+    const f = frames.get(m.id)
+    if (f) drawFrame(ctx, m, f, -hw, -hh, hw * 2, hh * 2)
+  }
+  ctx.restore()
+}
+
 export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Map<string, Frame>) {
   ctx.save()
-  ctx.fillStyle = p.background
+  ctx.fillStyle = paint(ctx, p.background, 0, 0, W, H)
   ctx.fillRect(0, 0, W, H)
   const radius = p.radius * (W / 1080)
   slotRects(p, W, H).forEach((rect, i) => {
     const m = p.items.find((it) => it.id === p.order[i])
-    const f = m && frames.get(m.id)
     ctx.save()
     roundRect(ctx, rect[0], rect[1], rect[2], rect[3], radius)
     ctx.clip()
-    if (m && f) {
+    const f = m && frames.get(m.id)
+    if (m?.kind === 'color') {
+      ctx.fillStyle = paint(ctx, m.color ?? '#fff', rect[0], rect[1], rect[2], rect[3])
+      ctx.fillRect(rect[0], rect[1], rect[2], rect[3])
+    } else if (m && f) {
       const { dx, dy, dw, dh } = placeMedia(m, f.width, f.height, rect)
-      ctx.imageSmoothingQuality = 'high'
-      if (!m.rotate && !m.flip) ctx.drawImage(f.source, dx, dy, dw, dh)
-      else {
-        // Rotate/flip about the box centre; the frame is drawn in its own orientation.
-        const q = m.rotate === 90 || m.rotate === 270
-        ctx.translate(dx + dw / 2, dy + dh / 2)
-        ctx.rotate((m.rotate * Math.PI) / 180)
-        if (m.flip) ctx.scale(q ? 1 : -1, q ? -1 : 1)
-        const w = q ? dh : dw
-        const h = q ? dw : dh
-        ctx.drawImage(f.source, -w / 2, -h / 2, w, h)
-      }
+      drawFrame(ctx, m, f, dx, dy, dw, dh)
     } else {
       ctx.fillStyle = '#1c1c22'
       ctx.fillRect(rect[0], rect[1], rect[2], rect[3])
@@ -139,6 +191,10 @@ export function drawStory(ctx: Ctx, p: Project, W: number, H: number, frames: Ma
       ctx.restore()
     }
   })
-  for (const t of p.texts) drawText(ctx, t, W, H)
+  for (const l of p.layers) {
+    if (l.hidden) continue
+    if (l.type === 'text') drawText(ctx, l, W, H)
+    else drawMediaLayer(ctx, l, p, W, H, frames)
+  }
   ctx.restore()
 }

@@ -1,11 +1,14 @@
-// The canvas and its gestures: tap to select, drag to reframe or move, pinch to zoom / scale and twist to rotate,
-// long-press a slot and drag it onto another to swap.
+// The canvas and its gestures: tap to select, drag to reframe a panel or move a layer, pinch to zoom / scale and
+// twist to rotate, long-press a panel and drag it onto another to swap, drag a gutter handle to resize panels.
+import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
-import { ASPECTS, type MediaItem, type Project, type TextLayer } from './model'
+import { AdjustSurface, type SurfaceSpec } from './AdjustSurface'
+import { gutters, layoutById, moveGutter, type Gutter, type Rect } from './layouts'
+import { ASPECTS, type Layer, type MediaItem, type Project } from './model'
 import type { Player } from './player'
-import { placeMedia, slotRects, textBox } from './render'
+import { layerBox, panelFractions, placeMedia, slotRects } from './render'
 
-export type Selection = { kind: 'slot'; index: number } | { kind: 'text'; id: string } | null
+export type Selection = { kind: 'slot'; index: number } | { kind: 'layer'; id: string } | null
 
 interface Props {
   project: Project
@@ -16,17 +19,26 @@ interface Props {
   begin: () => void
   live: (fn: (p: Project) => Project) => void
   end: () => void
+  /** Settings the story becomes a slider for (Filters, Style), or null. */
+  surface: SurfaceSpec | null
+  onSurfaceTap: () => void
+  /** Show every gutter handle (Layout panel open); otherwise only the selected panel's. */
+  allGutters: boolean
+  onLayoutChip: (() => void) | null
 }
 
 type Pt = { x: number; y: number }
-type Target = { kind: 'slot'; index: number; id: string } | { kind: 'text'; id: string } | null
+type Target = { kind: 'slot'; index: number; id: string } | { kind: 'layer'; id: string } | null
 
 const measure = document.createElement('canvas').getContext('2d')!
 const SNAP = 0.015
+const spring = { type: 'spring', bounce: 0.22, visualDuration: 0.32 } as const
 
-export function Stage({ project, player, selection, onSelect, onEditText, begin, live, end }: Props) {
+export function Stage(props: Props) {
+  const { project, player, selection, onSelect, onEditText, begin, live, end, surface, onSurfaceTap, allGutters, onLayoutChip } = props
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [wrapRef, animateWrap] = useAnimate()
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [W, H] = ASPECTS[project.aspect]
   const projectRef = useRef(project)
@@ -38,9 +50,7 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
   useLayoutEffect(() => {
     const box = boxRef.current!
     const fit = () => {
-      const bw = box.clientWidth
-      const bh = box.clientHeight
-      const k = Math.min(bw / W, bh / H)
+      const k = Math.min(box.clientWidth / W, box.clientHeight / H)
       setSize({ w: Math.floor(W * k), h: Math.floor(H * k) })
     }
     fit()
@@ -50,8 +60,7 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
   }, [W, H])
 
   useEffect(() => {
-    const c = canvasRef.current!
-    player.attach(c)
+    player.attach(canvasRef.current!)
     return () => player.detach()
   }, [player])
 
@@ -67,6 +76,15 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
     player.setProject(project)
   }, [player, project, size.w, W, H])
 
+  // A little settle when the layout changes, so the switch reads as a change.
+  const lastLayout = useRef(project.layoutId)
+  useEffect(() => {
+    if (lastLayout.current !== project.layoutId && wrapRef.current) {
+      animateWrap(wrapRef.current, { scale: [0.96, 1] }, { type: 'spring', bounce: 0.4, visualDuration: 0.35 })
+    }
+    lastLayout.current = project.layoutId
+  }, [project.layoutId, animateWrap, wrapRef])
+
   // ---- gestures ----
   const g = useRef({
     pointers: new Map<number, Pt>(),
@@ -74,7 +92,7 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
     down: { x: 0, y: 0 } as Pt,
     moved: false,
     item: null as MediaItem | null,
-    text: null as TextLayer | null,
+    layer: null as Layer | null,
     dist: 0,
     angle: 0,
     mid: { x: 0, y: 0 } as Pt,
@@ -98,17 +116,18 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
   }
 
   const hit = (p: Project, pt: Pt): Target => {
-    for (let i = p.texts.length - 1; i >= 0; i--) {
-      const t = p.texts[i]
-      const { hw, hh } = textBox(measure, t, W)
-      const dx = pt.x - t.x * W
-      const dy = pt.y - t.y * H
-      const c = Math.cos(-t.rotation)
-      const s = Math.sin(-t.rotation)
+    for (let i = p.layers.length - 1; i >= 0; i--) {
+      const l = p.layers[i]
+      if (l.hidden || l.locked) continue
+      const { hw, hh } = layerBox(measure, l, p, W)
+      const dx = pt.x - l.x * W
+      const dy = pt.y - l.y * H
+      const c = Math.cos(-l.rotation)
+      const s = Math.sin(-l.rotation)
       const lx = dx * c - dy * s
       const ly = dx * s + dy * c
       const pad = 24
-      if (Math.abs(lx) <= hw + pad && Math.abs(ly) <= hh + pad) return { kind: 'text', id: t.id }
+      if (Math.abs(lx) <= hw + pad && Math.abs(ly) <= hh + pad) return { kind: 'layer', id: l.id }
     }
     const i = slotAt(p, pt)
     return i === null ? null : { kind: 'slot', index: i, id: p.order[i] }
@@ -122,7 +141,7 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
     if (!pts.length) return
     s.down = pts[0]
     s.item = s.target?.kind === 'slot' ? (p.items.find((m) => m.id === s.target!.id) ?? null) : null
-    s.text = s.target?.kind === 'text' ? (p.texts.find((t) => t.id === s.target!.id) ?? null) : null
+    s.layer = s.target?.kind === 'layer' ? (p.layers.find((l) => l.id === s.target!.id) ?? null) : null
     if (pts.length >= 2) {
       const [a, b] = pts
       s.dist = Math.hypot(b.x - a.x, b.y - a.y) || 1
@@ -130,6 +149,9 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
       s.mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
     }
   }
+
+  const setLayer = (id: string, patch: Partial<Layer>) =>
+    live((p) => ({ ...p, layers: p.layers.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)) }))
 
   const onDown = (e: RPointerEvent) => {
     const s = g.current
@@ -176,16 +198,16 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
         setSwap((sw) => (sw ? { ...sw, over } : sw))
         return
       }
-      if (t?.kind === 'text' && s.text) {
-        let x = s.text.x + dx / W
-        let y = s.text.y + dy / H
+      if (t?.kind === 'layer' && s.layer) {
+        let x = s.layer.x + dx / W
+        let y = s.layer.y + dy / H
         const v = Math.abs(x - 0.5) < SNAP
         const h = Math.abs(y - 0.5) < SNAP
         if (v) x = 0.5
         if (h) y = 0.5
         setGuides({ v, h })
-        live((p) => ({ ...p, texts: p.texts.map((tx) => (tx.id === t.id ? { ...tx, x, y } : tx)) }))
-      } else if (t?.kind === 'slot' && s.item) {
+        setLayer(t.id, { x, y })
+      } else if (t?.kind === 'slot' && s.item && s.item.kind !== 'color') {
         const item = s.item
         const rect = slotRects(projectRef.current, W, H)[t.index]
         if (!rect) return
@@ -202,19 +224,15 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
     s.moved = true
     const [a, b] = pts
     const k = Math.hypot(b.x - a.x, b.y - a.y) / s.dist
-    if (t?.kind === 'text' && s.text) {
-      const base = s.text
+    if (t?.kind === 'layer' && s.layer) {
+      const base = s.layer
       const rot = base.rotation + Math.atan2(b.y - a.y, b.x - a.x) - s.angle
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-      const scale = Math.max(0.3, Math.min(6, base.scale * k))
+      const max = base.type === 'text' ? 6 : 2
+      const scale = Math.max(0.05, Math.min(max, base.scale * k))
       // Snap to level within ~4°.
       const snapped = Math.abs(((rot + Math.PI) % (Math.PI * 2)) - Math.PI) < 0.07 ? 0 : rot
-      live((p) => ({
-        ...p,
-        texts: p.texts.map((tx) =>
-          tx.id === t.id ? { ...tx, scale, rotation: snapped, x: base.x + (mid.x - s.mid.x) / W, y: base.y + (mid.y - s.mid.y) / H } : tx,
-        ),
-      }))
+      setLayer(t.id, { scale, rotation: snapped, x: base.x + (mid.x - s.mid.x) / W, y: base.y + (mid.y - s.mid.y) / H })
     } else if (t?.kind === 'slot' && s.item) {
       const item = s.item
       const zoom = Math.max(1, Math.min(6, item.zoom * k))
@@ -240,6 +258,7 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
           ;[order[t.index], order[over]] = [order[over], order[t.index]]
           return { ...p, order }
         })
+        navigator.vibrate?.(8)
         onSelect({ kind: 'slot', index: over })
       }
       setSwap(null)
@@ -250,50 +269,77 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
     end()
     if (!s.moved && e.type === 'pointerup') {
       if (!t) onSelect(null)
-      else if (t.kind === 'text') {
-        if (selection?.kind === 'text' && selection.id === t.id) onEditText(t.id)
-        else onSelect({ kind: 'text', id: t.id })
+      else if (t.kind === 'layer') {
+        const l = projectRef.current.layers.find((x) => x.id === t.id)
+        if (selection?.kind === 'layer' && selection.id === t.id && l?.type === 'text') onEditText(t.id)
+        else onSelect({ kind: 'layer', id: t.id })
       } else onSelect(selection?.kind === 'slot' && selection.index === t.index ? null : { kind: 'slot', index: t.index })
     }
   }
 
-  // Desktop: the wheel zooms the tile under the pointer.
+  // Desktop: the wheel zooms the panel, or scales the layer, under the pointer.
   const onWheel = (e: WheelEvent) => {
     const p = projectRef.current
-    const i = slotAt(p, toStory(e))
-    if (i === null) return
-    const id = p.order[i]
     const k = Math.exp(-e.deltaY * 0.0015)
+    const t = hit(p, toStory(e))
+    if (!t) return
     begin()
-    live((q) => ({ ...q, items: q.items.map((m) => (m.id === id ? { ...m, zoom: Math.max(1, Math.min(6, m.zoom * k)) } : m)) }))
+    if (t.kind === 'layer') {
+      live((q) => ({ ...q, layers: q.layers.map((l) => (l.id === t.id ? { ...l, scale: Math.max(0.05, Math.min(6, l.scale * k)) } : l)) }))
+    } else {
+      live((q) => ({ ...q, items: q.items.map((m) => (m.id === t.id ? { ...m, zoom: Math.max(1, Math.min(6, m.zoom * k)) } : m)) }))
+    }
+    end()
+  }
+
+  // ---- gutter handles ----
+  const fr = panelFractions(project)
+  const gs = gutters(fr).filter((gt) => allGutters || (selection?.kind === 'slot' && [...gt.before, ...gt.after].includes(selection.index)))
+  const gd = useRef<{ g: Gutter; start: Rect[] } | null>(null)
+  const gutterDown = (e: RPointerEvent, gt: Gutter) => {
+    e.stopPropagation()
+    ;(e.target as Element).setPointerCapture(e.pointerId)
+    gd.current = { g: gt, start: panelFractions(projectRef.current) }
+    navigator.vibrate?.(8)
+    begin()
+  }
+  const gutterMove = (e: RPointerEvent) => {
+    const d = gd.current
+    if (!d) return
+    const r = canvasRef.current!.getBoundingClientRect()
+    const pos = d.g.axis === 'x' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height
+    live((p) => ({ ...p, rects: moveGutter(d.start, d.g, pos) }))
+  }
+  const gutterUp = () => {
+    if (!gd.current) return
+    gd.current = null
     end()
   }
 
   // ---- overlays (selection ring, swap target, snap guides) in CSS pixels ----
   const k = size.w / W
   const rects = slotRects(project, W, H)
-  const ring = (i: number, cls: string) => {
+  const rr = project.radius * (W / 1080) * k
+  const slotBox = (i: number) => {
     const r = rects[i]
-    if (!r) return null
-    return <div key={cls + i} className={cls} style={{ left: r[0] * k, top: r[1] * k, width: r[2] * k, height: r[3] * k, borderRadius: project.radius * (W / 1080) * k }} />
+    return r ? { left: r[0] * k, top: r[1] * k, width: r[2] * k, height: r[3] * k } : null
   }
-  let textRing = null
-  if (selection?.kind === 'text') {
-    const t = project.texts.find((x) => x.id === selection.id)
-    if (t) {
-      const { hw, hh } = textBox(measure, t, W)
-      textRing = (
-        <div
-          className="ring text-ring"
-          style={{ left: (t.x * W - hw) * k, top: (t.y * H - hh) * k, width: hw * 2 * k, height: hh * 2 * k, transform: `rotate(${t.rotation}rad)` }}
-        />
-      )
+  let ring: { left: number; top: number; width: number; height: number; rotate: number; radius: number; kind: string } | null = null
+  if (selection?.kind === 'slot' && !swap) {
+    const b = slotBox(selection.index)
+    if (b) ring = { ...b, rotate: 0, radius: rr, kind: 'slot' }
+  } else if (selection?.kind === 'layer') {
+    const l = project.layers.find((x) => x.id === selection.id)
+    if (l && !l.hidden) {
+      const { hw, hh } = layerBox(measure, l, project, W)
+      ring = { left: (l.x * W - hw) * k, top: (l.y * H - hh) * k, width: hw * 2 * k, height: hh * 2 * k, rotate: (l.rotation * 180) / Math.PI, radius: 8, kind: 'layer' }
     }
   }
+  const layoutName = layoutById(project.layoutId)?.name
 
   return (
     <div className="stage" ref={boxRef}>
-      <div className="canvas-wrap" style={{ width: size.w, height: size.h }}>
+      <motion.div className="canvas-wrap" ref={wrapRef} style={{ width: size.w, height: size.h }}>
         <canvas
           ref={canvasRef}
           className="story-canvas"
@@ -305,13 +351,71 @@ export function Stage({ project, player, selection, onSelect, onEditText, begin,
           onContextMenu={(e) => e.preventDefault()}
           onWheel={onWheel}
         />
-        {selection?.kind === 'slot' && !swap && ring(selection.index, 'ring')}
-        {swap && ring(swap.from, 'ring lifting')}
-        {swap && swap.over !== null && swap.over !== swap.from && ring(swap.over, 'ring drop')}
-        {textRing}
+        <AnimatePresence>
+          {ring && !surface && (
+            <motion.div
+              key={ring.kind}
+              className={`ring ${ring.kind === 'layer' ? 'layer-ring' : ''}`}
+              initial={{ opacity: 0, scale: 1.06 }}
+              animate={{ opacity: 1, scale: 1, left: ring.left, top: ring.top, width: ring.width, height: ring.height, rotate: ring.rotate, borderRadius: ring.radius }}
+              exit={{ opacity: 0, scale: 1.04 }}
+              transition={spring}
+            />
+          )}
+        </AnimatePresence>
+        {swap && slotBox(swap.from) && <motion.div className="ring lifting" style={{ ...slotBox(swap.from)!, borderRadius: rr }} initial={{ scale: 1 }} animate={{ scale: 0.96 }} transition={spring} />}
+        {swap && swap.over !== null && swap.over !== swap.from && slotBox(swap.over) && (
+          <motion.div className="ring drop" style={{ ...slotBox(swap.over)!, borderRadius: rr }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} />
+        )}
+        {!surface &&
+          gs.map((gt) => {
+            // Beside the selected panel (or the first panel it touches), so crossing gutters don't stack up.
+            const sel = selection?.kind === 'slot' && [...gt.before, ...gt.after].includes(selection.index) ? selection.index : gt.before[0]
+            const r = fr[sel]
+            const mid = r ? (gt.axis === 'x' ? r[1] + r[3] / 2 : r[0] + r[2] / 2) : (gt.from + gt.to) / 2
+            const along = mid * (gt.axis === 'x' ? size.h : size.w)
+            const at = gt.pos * (gt.axis === 'x' ? size.w : size.h)
+            const style = gt.axis === 'x' ? { left: at, top: along } : { left: along, top: at }
+            return (
+              <motion.div
+                key={`${gt.axis}${gt.before.join()}|${gt.after.join()}`}
+                className={`gutter ${gt.axis}`}
+                style={style}
+                initial={{ opacity: 0, scale: 0.5 }}
+                animate={{ opacity: 1, scale: 1 }}
+                whileTap={{ scale: 1.25 }}
+                transition={spring}
+                onPointerDown={(e) => gutterDown(e, gt)}
+                onPointerMove={gutterMove}
+                onPointerUp={gutterUp}
+                onPointerCancel={gutterUp}
+                aria-label="Drag to resize panels"
+                role="slider"
+                aria-valuenow={Math.round(gt.pos * 100)}
+              />
+            )
+          })}
         {guides.v && <div className="guide v" />}
         {guides.h && <div className="guide h" />}
-      </div>
+        <AnimatePresence>
+          {onLayoutChip && layoutName && !surface && !selection && (
+            <motion.button
+              key="chip"
+              className="layout-chip"
+              onClick={onLayoutChip}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              whileTap={{ scale: 0.94 }}
+              transition={spring}
+            >
+              {layoutName}
+              {project.rects ? ' · resized' : ''} <b>Change</b>
+            </motion.button>
+          )}
+        </AnimatePresence>
+        {surface && <AdjustSurface spec={surface} onTap={onSurfaceTap} />}
+      </motion.div>
     </div>
   )
 }

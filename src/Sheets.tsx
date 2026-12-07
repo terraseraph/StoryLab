@@ -1,29 +1,42 @@
 import { CanvasSink } from 'mediabunny'
 import { hasSound } from './audio'
+import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { canShareFiles, ExportCancelled, exportStory, outputSize, saveFile, shareFile, type ExportQuality } from './export'
 import { Icon } from './icons'
 import { layoutsFor } from './layouts'
 import { resource } from './media'
-import { ASPECTS, storyDuration, type Aspect, type MediaItem, type Project, type TextLayer } from './model'
+import { ASPECTS, autoDuration, storyDuration, type Aspect, type MediaItem, type Project, type TextLayer } from './model'
 import type { Player } from './player'
 import { drawStory, type Frame } from './render'
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export const SPRING = { type: 'spring', bounce: 0.22, visualDuration: 0.34 } as const
+
+/** A bottom panel. Slides up with a spring, and its content staggers in. */
+export function Sheet({ title, onClose, children, extra }: { title: string; onClose: () => void; children: ReactNode; extra?: ReactNode }) {
   return (
-    <div className="sheet" role="dialog" aria-label={title}>
+    <motion.div
+      className="sheet"
+      role="dialog"
+      aria-label={title}
+      initial={{ y: 28, opacity: 0, scale: 0.98 }}
+      animate={{ y: 0, opacity: 1, scale: 1 }}
+      exit={{ y: 20, opacity: 0, scale: 0.98, transition: { duration: 0.14 } }}
+      transition={SPRING}
+    >
       <div className="sheet-head">
         <span>{title}</span>
-        <button className="icon-btn" onClick={onClose} aria-label="Close">
+        <span className="sheet-extra">{extra}</span>
+        <motion.button whileTap={{ scale: 0.85 }} className="icon-btn" onClick={onClose} aria-label="Close">
           {Icon.check}
-        </button>
+        </motion.button>
       </div>
       {children}
-    </div>
+    </motion.div>
   )
 }
 
-function thumbFrames(p: Project) {
+export function thumbFrames(p: Project) {
   const frames = new Map<string, Frame>()
   for (const m of p.items) {
     const t = resource(m.id)?.thumb
@@ -32,50 +45,116 @@ function thumbFrames(p: Project) {
   return frames
 }
 
-/** A layout drawn with the user's own media, using the real renderer. */
-function LayoutThumb({ project, active, onPick, label }: { project: Project; active: boolean; onPick: () => void; label: string }) {
+/** A small render of the story with thumbnails, using the real renderer. */
+export function StoryThumb({ project, width, layers = false }: { project: Project; width: number; layers?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [W, H] = ASPECTS[project.aspect]
-  const w = 132
+  const w = width * 2
   const h = Math.round((w * H) / W)
   useEffect(() => {
     const c = ref.current!
     const ctx = c.getContext('2d')!
     const k = w / W
     ctx.setTransform(k, 0, 0, k, 0, 0)
-    drawStory(ctx, { ...project, texts: [] }, W, H, thumbFrames(project))
-  }, [project, W, H, h])
-  return (
-    <button className={`layout-thumb ${active ? 'on' : ''}`} onClick={onPick} aria-label={label} aria-pressed={active}>
-      <canvas ref={ref} width={w} height={h} style={{ width: w / 2, height: h / 2 }} />
-      <span>{label}</span>
-    </button>
-  )
+    drawStory(ctx, layers ? project : { ...project, layers: [] }, W, H, thumbFrames(project))
+  }, [project, W, H, w, layers])
+  return <canvas ref={ref} width={w} height={h} style={{ width, height: h / 2 }} />
 }
 
 export function LayoutSheet({ project, onChange, onClose }: { project: Project; onChange: (p: Project) => void; onClose: () => void }) {
   const layouts = layoutsFor(project.order.length)
   return (
-    <Sheet title="Layout" onClose={onClose}>
+    <Sheet
+      title="Layout"
+      onClose={onClose}
+      extra={project.rects && (
+        <button className="chip ghost small" onClick={() => onChange({ ...project, rects: null })}>
+          Reset sizes
+        </button>
+      )}
+    >
       <div className="chips">
         {(Object.keys(ASPECTS) as Aspect[]).map((a) => (
-          <button key={a} className={`chip ${project.aspect === a ? 'on' : ''}`} onClick={() => onChange({ ...project, aspect: a })}>
+          <motion.button whileTap={{ scale: 0.92 }} key={a} className={`chip ${project.aspect === a ? 'on' : ''}`} onClick={() => onChange({ ...project, aspect: a })}>
             {a}
-          </button>
+          </motion.button>
         ))}
       </div>
       <div className="scroller">
-        {layouts.map((l) => (
-          <LayoutThumb
+        {layouts.map((l, i) => (
+          <motion.button
             key={l.id + project.aspect}
-            label={l.name}
-            project={{ ...project, layoutId: l.id }}
-            active={project.layoutId === l.id}
-            onPick={() => onChange({ ...project, layoutId: l.id })}
-          />
+            className={`layout-thumb ${project.layoutId === l.id ? 'on' : ''}`}
+            onClick={() => onChange({ ...project, layoutId: l.id, rects: null })}
+            aria-label={l.name}
+            aria-pressed={project.layoutId === l.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...SPRING, delay: i * 0.03 }}
+            whileTap={{ scale: 0.94 }}
+          >
+            <StoryThumb project={{ ...project, layoutId: l.id, rects: null }} width={66} />
+            <span>{l.name}</span>
+          </motion.button>
         ))}
       </div>
-      {project.order.length > 1 && <p className="hint">Hold a tile and drag it onto another to swap them.</p>}
+      <p className="hint">
+        {project.order.length > 1 ? 'Drag the round handles between panels to resize them. Hold a panel and drag it onto another to swap.' : 'Add more photos or videos for more layouts.'}
+      </p>
+    </Sheet>
+  )
+}
+
+const LENGTHS = [3, 5, 8, 10, 15, 30]
+
+/** Story length: Auto (follows the longest clip) or any length; clips shorter than it hold or loop. */
+export function LengthControl({ project, onLive, onChange, onBegin, onEnd }: {
+  project: Project
+  onLive: (p: Project) => void
+  onChange: (p: Project) => void
+  onBegin: () => void
+  onEnd: () => void
+}) {
+  const auto = autoDuration(project)
+  const d = storyDuration(project)
+  return (
+    <div className="length">
+      <div className="chips">
+        <motion.button whileTap={{ scale: 0.92 }} className={`chip ${project.duration === null ? 'on' : ''}`} onClick={() => onChange({ ...project, duration: null })}>
+          Auto · {auto.toFixed(1)}s
+        </motion.button>
+        {LENGTHS.map((s) => (
+          <motion.button whileTap={{ scale: 0.92 }} key={s} className={`chip ${project.duration === s ? 'on' : ''}`} onClick={() => onChange({ ...project, duration: s })}>
+            {s}s
+          </motion.button>
+        ))}
+      </div>
+      <label className="slider">
+        <span>Length</span>
+        <input
+          type="range"
+          min={1}
+          max={60}
+          step={0.5}
+          value={d}
+          aria-label="Story length"
+          onPointerDown={onBegin}
+          onPointerUp={onEnd}
+          onChange={(e) => onLive({ ...project, duration: Number(e.target.value) })}
+        />
+        <output>{d.toFixed(1)}s</output>
+      </label>
+      {project.items.some((m) => m.kind === 'video' && m.trimEnd - m.trimStart < d - 0.05) && (
+        <p className="hint">Clips shorter than this hold their last frame, or loop if set to loop (tap a clip, then Loops).</p>
+      )}
+    </div>
+  )
+}
+
+export function LengthSheet(props: Parameters<typeof LengthControl>[0] & { onClose: () => void }) {
+  return (
+    <Sheet title="Story length" onClose={props.onClose}>
+      <LengthControl {...props} />
     </Sheet>
   )
 }
@@ -229,7 +308,14 @@ export function TextEditor({ layer, onChange, onDone }: { layer: TextLayer; onCh
 
 type ExportState = { kind: 'idle' } | { kind: 'running'; progress: number } | { kind: 'done'; file: File; url: string } | { kind: 'error'; message: string }
 
-export function ExportSheet({ project, onClose }: { project: Project; onClose: () => void }) {
+export function ExportSheet({ project, onClose, onLive, onChange, onBegin, onEnd }: {
+  project: Project
+  onClose: () => void
+  onLive: (p: Project) => void
+  onChange: (p: Project) => void
+  onBegin: () => void
+  onEnd: () => void
+}) {
   const [quality, setQuality] = useState<ExportQuality>('1080p')
   const [state, setState] = useState<ExportState>({ kind: 'idle' })
   const [note, setNote] = useState('')
@@ -246,8 +332,9 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
     try {
       const file = await exportStory(project, quality, (progress) => setState({ kind: 'running', progress }), abort.current.signal)
       setState({ kind: 'done', file, url: URL.createObjectURL(file) })
+      navigator.vibrate?.([10, 40, 18])
       const secs = ((performance.now() - started.current) / 1000).toFixed(1)
-      setNote(`${(file.size / 1e6).toFixed(1)} MB · made in ${secs}s`)
+      setNote(`${file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${(file.size / 1e6).toFixed(1)} MB`} · made in ${secs}s`)
     } catch (err) {
       if (err instanceof ExportCancelled) setState({ kind: 'idle' })
       else setState({ kind: 'error', message: err instanceof Error ? err.message : String(err) })
@@ -255,22 +342,38 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
   }
 
   const [w, h] = outputSize(project, quality)
+  const running = state.kind === 'running'
   return (
-    <div className="export-screen">
+    <motion.div className="export-screen" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.4 }}>
       <div className="export-head">
-        <button className="icon-btn" onClick={onClose} aria-label="Back">
+        <motion.button whileTap={{ scale: 0.85 }} className="icon-btn" onClick={onClose} aria-label="Back">
           {Icon.back}
-        </button>
+        </motion.button>
         <span>Export</span>
         <span style={{ width: 40 }} />
       </div>
       {state.kind === 'done' ? (
         <>
-          <video className="export-video" src={state.url} controls playsInline autoPlay loop muted />
+          <motion.video
+            className="export-video"
+            src={state.url}
+            controls
+            playsInline
+            autoPlay
+            loop
+            muted
+            initial={{ scale: 0.85, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.45 }}
+          />
           <p className="hint center">{note}</p>
           <div className="export-actions">
-            <button
+            <motion.button
               className="big-btn primary"
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ ...SPRING, delay: 0.15 }}
+              whileTap={{ scale: 0.95 }}
               onClick={async () => {
                 const r = await shareFile(state.file)
                 if (r === 'saved') setNote('Saved to your downloads.')
@@ -278,47 +381,62 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
             >
               {canShareFiles(state.file) ? Icon.share : Icon.download}
               {canShareFiles(state.file) ? 'Share' : 'Save video'}
-            </button>
+            </motion.button>
             {canShareFiles(state.file) && (
-              <button className="big-btn" onClick={() => saveFile(state.file)}>
+              <motion.button
+                className="big-btn"
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ ...SPRING, delay: 0.22 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => saveFile(state.file)}
+              >
                 {Icon.download} Save video
-              </button>
+              </motion.button>
             )}
           </div>
         </>
       ) : (
         <div className="export-body">
-          <div className="chips center">
+          <div className="export-preview">
+            <StoryThumb project={project} width={150} layers />
+          </div>
+          <p className="sub">Quality</p>
+          <div className="chips">
             {(['1080p', '720p'] as ExportQuality[]).map((q) => (
-              <button key={q} className={`chip ${quality === q ? 'on' : ''}`} disabled={state.kind === 'running'} onClick={() => setQuality(q)}>
+              <motion.button whileTap={{ scale: 0.92 }} key={q} className={`chip ${quality === q ? 'on' : ''}`} disabled={running} onClick={() => setQuality(q)}>
                 {q}
-              </button>
+              </motion.button>
             ))}
           </div>
+          <p className="sub">Length</p>
+          <fieldset disabled={running} className="plain">
+            <LengthControl project={project} onLive={onLive} onChange={onChange} onBegin={onBegin} onEnd={onEnd} />
+          </fieldset>
           <p className="hint center">
             {w}×{h} · 30 fps · {storyDuration(project).toFixed(1)}s · MP4
             {hasSound(project) ? ' with sound' : ', silent'}
           </p>
-          {state.kind === 'running' ? (
+          {running ? (
             <>
               <div className="progress">
-                <div style={{ width: `${state.progress * 100}%` }} />
+                <motion.div animate={{ width: `${state.progress * 100}%` }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.2 }} />
               </div>
               <p className="hint center">Rendering on your device… {Math.round(state.progress * 100)}%</p>
-              <button className="big-btn" onClick={() => abort.current?.abort()}>
+              <motion.button whileTap={{ scale: 0.95 }} className="big-btn" onClick={() => abort.current?.abort()}>
                 Cancel
-              </button>
+              </motion.button>
             </>
           ) : (
             <>
               {state.kind === 'error' && <p className="error">{state.message}</p>}
-              <button className="big-btn primary" onClick={run}>
+              <motion.button whileTap={{ scale: 0.95 }} className="big-btn primary" onClick={run}>
                 {Icon.film} Make video
-              </button>
+              </motion.button>
             </>
           )}
         </div>
       )}
-    </div>
+    </motion.div>
   )
 }

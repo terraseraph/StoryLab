@@ -80,6 +80,66 @@ export function bestLayout(mediaAspects: number[], canvasAspect: number): Layout
   return best
 }
 
+/** A shared edge between panels that can be dragged to resize both sides. */
+export interface Gutter {
+  axis: 'x' | 'y'
+  /** Position along the axis, 0..1. */
+  pos: number
+  /** Panels whose right (or bottom) edge is this line. */
+  before: number[]
+  /** Panels whose left (or top) edge is this line. */
+  after: number[]
+  /** Extent along the other axis, for drawing the handle. */
+  from: number
+  to: number
+}
+
+const E = 0.002
+const MIN = 0.08
+
+/** Interior edges shared by panels on both sides. Overlapping layouts (picture-in-picture) have none. */
+export function gutters(rects: Rect[]): Gutter[] {
+  const out: Gutter[] = []
+  for (const axis of ['x', 'y'] as const) {
+    const a = axis === 'x' ? 0 : 1
+    const positions = new Set<number>()
+    rects.forEach((r) => {
+      const end = r[a] + r[a + 2]
+      if (end < 1 - E) positions.add(Math.round(end * 1e4) / 1e4)
+    })
+    for (const pos of positions) {
+      const before: number[] = []
+      const after: number[] = []
+      rects.forEach((r, i) => {
+        if (Math.abs(r[a] + r[a + 2] - pos) < E) before.push(i)
+        if (Math.abs(r[a] - pos) < E) after.push(i)
+      })
+      if (!before.length || !after.length) continue
+      const b = 1 - a
+      const all = [...before, ...after].map((i) => rects[i])
+      out.push({ axis, pos, before, after, from: Math.min(...all.map((r) => r[b])), to: Math.max(...all.map((r) => r[b] + r[b + 2])) })
+    }
+  }
+  return out
+}
+
+/** Move a gutter to `pos`, resizing the panels on both sides (each keeps at least MIN of the canvas). */
+export function moveGutter(rects: Rect[], g: Gutter, pos: number): Rect[] {
+  const a = g.axis === 'x' ? 0 : 1
+  const lo = Math.max(...g.before.map((i) => rects[i][a] + MIN))
+  const hi = Math.min(...g.after.map((i) => rects[i][a] + rects[i][a + 2] - MIN))
+  const p = Math.max(lo, Math.min(hi, pos))
+  return rects.map((r, i) => {
+    const n = [...r] as Rect
+    if (g.before.includes(i)) n[a + 2] = p - r[a]
+    if (g.after.includes(i)) {
+      n[a + 2] = r[a] + r[a + 2] - p
+      n[a] = p
+    }
+    return n
+  })
+}
+
 /** Slot rect in canvas pixels. `gap` separates slots and the canvas edge. */
 export function slotRect(r: Rect, W: number, H: number, gap: number): [number, number, number, number] {
   const [x, y, w, h] = r

@@ -27,12 +27,12 @@ export async function saveDraft(p: Project) {
   await set('project', p, store)
 }
 
-export const hasDraft = async () => !!((await get<Project>('project', store))?.items.length)
+export const hasDraft = async () => !!(await get<Project>('project', store))
 
 /** Load the saved story. Media that can no longer be opened is dropped, and its count returned. */
 export async function loadDraft(): Promise<{ project: Project; missing: number } | null> {
   const stored = await get<Project>('project', store)
-  if (!stored?.items.length) return null
+  if (!stored) return null
   const p = normalize(stored)
   for (const a of [p.music, p.voice]) {
     if (!a) continue
@@ -44,6 +44,10 @@ export async function loadDraft(): Promise<{ project: Project; missing: number }
   }
   const ok: string[] = []
   for (const m of p.items) {
+    if (m.kind === 'color') {
+      ok.push(m.id)
+      continue
+    }
     const blob = await get<Blob>(`media:${m.id}`, store)
     if (!blob) continue
     try {
@@ -60,6 +64,8 @@ export async function loadDraft(): Promise<{ project: Project; missing: number }
       ...p,
       items,
       order: p.order.filter((id) => ok.includes(id)),
+      rects: p.order.every((id) => ok.includes(id)) ? p.rects : null,
+      layers: p.layers.filter((l) => l.type === 'text' || ok.includes(l.itemId)),
       audioFrom: p.audioFrom && ok.includes(p.audioFrom) ? p.audioFrom : null,
       music: p.music && resource(p.music.id) ? p.music : null,
       voice: p.voice && resource(p.voice.id) ? p.voice : null,

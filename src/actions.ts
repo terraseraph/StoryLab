@@ -1,23 +1,40 @@
 // Pure edits on the project document. Each returns a new project, so undo is a list of snapshots.
-import { bestLayout, layoutById } from './layouts'
-import { ASPECTS, MAX_ITEMS, newId, type Aspect, type MediaItem, type Project, type TextLayer } from './model'
+import { bestLayout, layoutById, type Rect } from './layouts'
+import {
+  ASPECTS,
+  floatingIds,
+  ITEM_DEFAULTS,
+  MAX_ITEMS,
+  newId,
+  turned,
+  type Aspect,
+  type Layer,
+  type MediaItem,
+  type MediaLayer,
+  type Project,
+  type TextLayer,
+} from './model'
+import { panelFractions } from './render'
 
 const canvasAspect = (p: Project) => ASPECTS[p.aspect][0] / ASPECTS[p.aspect][1]
 
+/** Pick the best layout for the panels when their count no longer matches the layout. */
 function relayout(p: Project): Project {
   const layout = layoutById(p.layoutId)
   if (layout && layout.rects.length === p.order.length) return p
-  if (!p.order.length) return { ...p, layoutId: '' }
+  if (!p.order.length) return { ...p, layoutId: '', rects: null }
   const aspects = p.order.map((id) => {
     const m = p.items.find((it) => it.id === id)!
-    return m.width / m.height
+    return m.kind === 'color' ? canvasAspect(p) : turned(m).w / turned(m).h
   })
-  return { ...p, layoutId: bestLayout(aspects, canvasAspect(p)).id }
+  return { ...p, layoutId: bestLayout(aspects, canvasAspect(p)).id, rects: null }
 }
 
+export const roomLeft = (p: Project) => MAX_ITEMS - p.items.length
+
+/** Add media as panels in the layout. */
 export function addItems(p: Project, items: MediaItem[]): Project {
-  const room = MAX_ITEMS - p.items.length
-  const add = items.slice(0, room)
+  const add = items.slice(0, roomLeft(p))
   const next: Project = {
     ...p,
     items: [...p.items, ...add],
@@ -29,15 +46,51 @@ export function addItems(p: Project, items: MediaItem[]): Project {
   return relayout(next)
 }
 
-export function removeItem(p: Project, id: string): Project {
+export function colorItem(color: string): MediaItem {
+  return { ...ITEM_DEFAULTS, id: newId(), kind: 'color', name: 'Colour', color, width: 1080, height: 1080, duration: 0, hasAudio: false, trimStart: 0, trimEnd: 0, end: 'freeze' }
+}
+
+/** Add media floating over the layout, centred and staggered so several don't land on top of each other. */
+export function addFloating(p: Project, items: MediaItem[]): [Project, string | null] {
+  const add = items.slice(0, roomLeft(p))
+  const n = p.layers.length
+  const layers: MediaLayer[] = add.map((m, i) => ({
+    id: newId(),
+    type: 'media',
+    itemId: m.id,
+    x: 0.5 + (((n + i) % 3) - 1) * 0.08,
+    y: 0.42 + (((n + i) % 4) * 0.06),
+    scale: m.kind === 'color' ? 0.4 : 0.5,
+    rotation: 0,
+    opacity: 1,
+  }))
+  const next: Project = { ...p, items: [...p.items, ...add], layers: [...p.layers, ...layers] }
+  if (!next.audioFrom) next.audioFrom = next.items.find((m) => m.hasAudio)?.id ?? null
+  return [next, layers.at(-1)?.id ?? null]
+}
+
+/** Take a panel out of the layout and float it where it was. */
+export function popOut(p: Project, index: number): [Project, string] {
+  const id = p.order[index]
+  const r = panelFractions(p)[index] ?? [0.25, 0.25, 0.5, 0.5]
+  const layer: MediaLayer = { id: newId(), type: 'media', itemId: id, x: r[0] + r[2] / 2, y: r[1] + r[3] / 2, scale: Math.min(0.8, r[2] * 0.9), rotation: 0, opacity: 1 }
+  return [relayout({ ...p, order: p.order.filter((o) => o !== id), layoutId: '', layers: [...p.layers, layer] }), layer.id]
+}
+
+/** Put a floating item back into the layout as a panel. */
+export function dockLayer(p: Project, layerId: string): Project {
+  const l = p.layers.find((x) => x.id === layerId)
+  if (!l || l.type !== 'media') return p
+  return relayout({ ...p, layers: p.layers.filter((x) => x.id !== layerId), order: [...p.order, l.itemId], layoutId: '' })
+}
+
+function dropItem(p: Project, id: string): Project {
   const items = p.items.filter((m) => m.id !== id)
-  return relayout({
-    ...p,
-    items,
-    order: p.order.filter((o) => o !== id),
-    layoutId: '',
-    audioFrom: p.audioFrom === id ? (items.find((m) => m.hasAudio)?.id ?? null) : p.audioFrom,
-  })
+  return { ...p, items, audioFrom: p.audioFrom === id ? (items.find((m) => m.hasAudio)?.id ?? null) : p.audioFrom }
+}
+
+export function removeItem(p: Project, id: string): Project {
+  return relayout({ ...dropItem(p, id), order: p.order.filter((o) => o !== id), layoutId: '' })
 }
 
 export function replaceItem(p: Project, oldId: string, m: MediaItem): Project {
@@ -45,6 +98,7 @@ export function replaceItem(p: Project, oldId: string, m: MediaItem): Project {
     ...p,
     items: p.items.map((it) => (it.id === oldId ? m : it)),
     order: p.order.map((o) => (o === oldId ? m.id : o)),
+    layers: p.layers.map((l) => (l.type === 'media' && l.itemId === oldId ? { ...l, itemId: m.id } : l)),
     audioFrom: p.audioFrom === oldId ? (m.hasAudio ? m.id : null) : p.audioFrom,
   }
 }
@@ -61,16 +115,19 @@ export const updateItem = (p: Project, id: string, patch: Partial<MediaItem>): P
 })
 
 export const setAspect = (p: Project, aspect: Aspect): Project => ({ ...p, aspect })
+export const setLayout = (p: Project, layoutId: string): Project => ({ ...p, layoutId, rects: null })
+export const setRects = (p: Project, rects: Rect[]): Project => ({ ...p, rects })
 
 /**
  * A new text layer. With `at` (a panel's rect as fractions) it lands as a caption near that panel's bottom;
  * otherwise it steps down the canvas so several new texts don't pile up.
  */
-export function addText(p: Project, at?: [number, number, number, number]): [Project, string] {
-  const n = p.texts.length
+export function addText(p: Project, at?: Rect): [Project, string] {
+  const n = p.layers.length
   const pos = at ? { x: at[0] + at[2] / 2, y: at[1] + at[3] * 0.82 } : { x: 0.5, y: 0.3 + ((n * 0.12) % 0.48) }
   const t: TextLayer = {
     id: newId(),
+    type: 'text',
     text: '',
     ...pos,
     scale: at ? 0.7 : 1,
@@ -79,17 +136,34 @@ export function addText(p: Project, at?: [number, number, number, number]): [Pro
     style: at ? 'pill' : 'plain',
     font: 'sans',
   }
-  return [{ ...p, texts: [...p.texts, t] }, t.id]
+  return [{ ...p, layers: [...p.layers, t] }, t.id]
 }
 
-export const updateText = (p: Project, id: string, patch: Partial<TextLayer>): Project => ({
+export const updateLayer = (p: Project, id: string, patch: Partial<TextLayer> | Partial<MediaLayer>): Project => ({
   ...p,
-  texts: p.texts.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+  layers: p.layers.map((l) => (l.id === id ? ({ ...l, ...patch } as Layer) : l)),
 })
 
-export const removeText = (p: Project, id: string): Project => ({ ...p, texts: p.texts.filter((t) => t.id !== id) })
-
-export function bringTextForward(p: Project, id: string): Project {
-  const t = p.texts.find((x) => x.id === id)
-  return t ? { ...p, texts: [...p.texts.filter((x) => x.id !== id), t] } : p
+/** Remove a layer; a floating item's media goes with it. */
+export function removeLayer(p: Project, id: string): Project {
+  const l = p.layers.find((x) => x.id === id)
+  const next = { ...p, layers: p.layers.filter((x) => x.id !== id) }
+  return l?.type === 'media' && !floatingIds(next).includes(l.itemId) ? dropItem(next, l.itemId) : next
 }
+
+export function duplicateLayer(p: Project, id: string): [Project, string] {
+  const l = p.layers.find((x) => x.id === id)
+  if (!l) return [p, id]
+  const copy = { ...l, id: newId(), x: Math.min(0.95, l.x + 0.04), y: Math.min(0.95, l.y + 0.04) }
+  return [{ ...p, layers: [...p.layers, copy] }, copy.id]
+}
+
+export function bringToFront(p: Project, id: string): Project {
+  const l = p.layers.find((x) => x.id === id)
+  return l ? { ...p, layers: [...p.layers.filter((x) => x.id !== id), l] } : p
+}
+
+export const reorderLayers = (p: Project, ids: string[]): Project => ({
+  ...p,
+  layers: ids.map((id) => p.layers.find((l) => l.id === id)!).filter(Boolean),
+})

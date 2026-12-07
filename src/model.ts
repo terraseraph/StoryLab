@@ -1,4 +1,5 @@
 // The project document: everything needed to redraw or re-export a story. Media bytes live separately (media.ts).
+import type { Rect } from './layouts'
 
 export type Aspect = '9:16' | '4:5' | '1:1' | '16:9'
 
@@ -12,12 +13,13 @@ export const ASPECTS: Record<Aspect, [number, number]> = {
 
 export interface MediaItem {
   id: string
-  kind: 'video' | 'image'
+  /** `anim` = animated GIF/WebP, `color` = a solid colour or gradient block (no file). */
+  kind: 'video' | 'image' | 'anim' | 'color'
   name: string
   /** Display size, rotation applied. */
   width: number
   height: number
-  /** Source duration in seconds (0 for photos). */
+  /** Source duration in seconds (0 for photos and colours; one loop for animations). */
   duration: number
   hasAudio: boolean
   trimStart: number
@@ -35,6 +37,8 @@ export interface MediaItem {
   flip: boolean
   /** This panel's own look; null follows the story look. */
   look: Look | null
+  /** Fill for `color` items: '#rrggbb' or 'linear(#a,#b)'. */
+  color?: string
 }
 
 export type LookPreset = 'none' | 'warm' | 'cool' | 'mono' | 'noir' | 'faded' | 'punch' | 'vintage' | 'comic' | 'pop'
@@ -65,37 +69,59 @@ export interface AudioClip {
 export type TextStyle = 'plain' | 'pill' | 'outline'
 export type TextFont = 'sans' | 'serif' | 'mono' | 'round'
 
-export interface TextLayer {
+interface LayerBase {
   id: string
-  text: string
   /** Centre, as a fraction of the canvas. */
   x: number
   y: number
-  scale: number
   /** Radians. */
   rotation: number
+  hidden?: boolean
+  /** Locked layers can't be picked on the canvas (only from the layer list). */
+  locked?: boolean
+}
+
+export interface TextLayer extends LayerBase {
+  type: 'text'
+  text: string
+  scale: number
   color: string
   style: TextStyle
   font: TextFont
 }
 
+/** A free-floating photo, GIF, video or colour block on top of the layout. */
+export interface MediaLayer extends LayerBase {
+  type: 'media'
+  itemId: string
+  /** Width as a fraction of the canvas width. */
+  scale: number
+  opacity: number
+}
+
+export type Layer = TextLayer | MediaLayer
+
 export interface Project {
-  v: 2
+  v: 3
   aspect: Aspect
   layoutId: string
+  /** Panel sizes after gutter drags; null = the layout's own. */
+  rects: Rect[] | null
   /** Gap between and around slots, in px at 1080 wide. */
   gap: number
   /** Corner radius of slots, in px at 1080 wide. */
   radius: number
+  /** '#rrggbb' or 'linear(#a,#b)'. */
   background: string
   items: MediaItem[]
   /** Item ids in slot order. */
   order: string[]
-  texts: TextLayer[]
+  /** Text and floating media, bottom to top, drawn over the layout. */
+  layers: Layer[]
   /** Which video's sound plays. null = silent. */
   audioFrom: string | null
-  /** Length of a photo-only story, seconds. Stories with video follow the longest clip. */
-  stillDuration: number
+  /** Story length in seconds; null = auto (the longest clip, or 5 s with no video). */
+  duration: number | null
   /** Story-wide look, applied to every panel without its own. */
   look: Look
   /** Panel outline, px at 1080 wide. */
@@ -116,17 +142,18 @@ export const newId = () => Math.random().toString(36).slice(2, 10)
 
 export function emptyProject(): Project {
   return {
-    v: 2,
+    v: 3,
     aspect: '9:16',
     layoutId: '',
+    rects: null,
     gap: 0,
     radius: 0,
     background: '#0b0b0f',
     items: [],
     order: [],
-    texts: [],
+    layers: [],
     audioFrom: null,
-    stillDuration: 5,
+    duration: null,
     look: NO_LOOK,
     border: 0,
     borderColor: '#111111',
@@ -140,10 +167,18 @@ export function emptyProject(): Project {
 
 export const ITEM_DEFAULTS = { zoom: 1, panX: 0, panY: 0, fit: 'cover', rotate: 0, flip: false, look: null } as const
 
+type OldProject = Partial<Project> & { texts?: Omit<TextLayer, 'type'>[]; stillDuration?: number }
+
 /** Bring an older saved project up to the current shape. */
-export function normalize(p: Project): Project {
+export function normalize(old: Project): Project {
+  const p = old as OldProject
   const base = emptyProject()
-  return { ...base, ...p, v: 2, items: p.items.map((m) => ({ ...ITEM_DEFAULTS, ...m })) }
+  const layers: Layer[] = p.layers ?? (p.texts ?? []).map((t) => ({ ...t, type: 'text' as const }))
+  const items = (p.items ?? []).map((m) => ({ ...ITEM_DEFAULTS, ...m }))
+  const hasVideo = items.some((m) => m.kind === 'video')
+  const duration = p.duration !== undefined ? p.duration : !hasVideo && p.stillDuration && p.stillDuration !== 5 ? p.stillDuration : null
+  const { texts: _t, stillDuration: _s, ...rest } = p
+  return { ...base, ...rest, v: 3, items, layers, duration }
 }
 
 /** Display size after the item's own rotation. */
@@ -152,11 +187,18 @@ export const turned = (m: Pick<MediaItem, 'width' | 'height' | 'rotate'>) =>
 
 export const clipLength = (m: MediaItem) => Math.max(0.1, m.trimEnd - m.trimStart)
 
-/** Story length: the longest trimmed clip, or the still duration when there is no video. */
-export function storyDuration(p: Project): number {
+/** What the length would be on Auto: the longest trimmed clip, or 5 s with no video. */
+export function autoDuration(p: Project): number {
   const vids = p.items.filter((m) => m.kind === 'video')
-  if (!vids.length) return p.stillDuration
+  if (!vids.length) return 5
   return Math.max(...vids.map(clipLength))
 }
 
+export const storyDuration = (p: Project) => p.duration ?? autoDuration(p)
+
 export const itemById = (p: Project, id: string) => p.items.find((m) => m.id === id)
+
+/** Items floating as layers (not in a panel). */
+export const floatingIds = (p: Project) => p.layers.flatMap((l) => (l.type === 'media' ? [l.itemId] : []))
+
+export const isGradient = (fill: string) => fill.startsWith('linear(')

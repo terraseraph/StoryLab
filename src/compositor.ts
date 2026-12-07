@@ -1,9 +1,10 @@
 import { isIdentity, LookRenderer } from './looks'
-import { decodeWidth, resource, VideoStream } from './media'
-import type { Look, MediaItem, Project } from './model'
-import { slotRects, type Frame } from './render'
+import { animFrame, decodeWidth, resource, VideoStream } from './media'
+import { floatingIds, NO_LOOK, type Look, type MediaItem, type Project } from './model'
+import { mediaBox, slotRects, type Frame } from './render'
 
-export const lookFor = (p: Project, m: MediaItem): Look => m.look ?? p.look
+/** Panels follow the story look unless they have their own; floating stickers only use their own. */
+export const lookFor = (p: Project, m: MediaItem): Look => m.look ?? (floatingIds(p).includes(m.id) ? NO_LOOK : p.look)
 
 /**
  * Keeps one downscaled decoder per visible clip and hands out the frames for a moment in the story, with each
@@ -16,30 +17,41 @@ export class Compositor {
 
   /** `scale` is output pixels → decode pixels (preview passes its on-screen scale, export passes 1). */
   sync(p: Project, W: number, H: number, scale: number) {
-    const rects = slotRects(p, W, H)
     const keep = new Set<string>()
-    p.order.forEach((id, i) => {
-      const m = p.items.find((it) => it.id === id)
-      const res = resource(id)
-      if (!m || m.kind !== 'video' || !res?.video || !rects[i]) return
-      keep.add(id)
-      const want = decodeWidth(m, rects[i], scale)
-      const have = this.streams.get(id)
+    const want = (m: MediaItem, rect: number[]) => {
+      const res = resource(m.id)
+      if (m.kind !== 'video' || !res?.video) return
+      keep.add(m.id)
+      const w = decodeWidth(m, rect, scale)
+      const have = this.streams.get(m.id)
       // Keep a decoder that is big enough and not wastefully big, so pinching doesn't churn decoders.
-      if (have && have.width >= want && have.width <= want * 2) {
+      if (have && have.width >= w && have.width <= w * 2) {
         have.setItem(m)
         return
       }
       have?.dispose()
-      this.streams.set(id, new VideoStream(res.video, m, want))
+      this.streams.set(m.id, new VideoStream(res.video, m, w))
+    }
+    const rects = slotRects(p, W, H)
+    p.order.forEach((id, i) => {
+      const m = p.items.find((it) => it.id === id)
+      if (m && rects[i]) want(m, rects[i])
     })
+    for (const l of p.layers) {
+      if (l.type !== 'media' || l.hidden) continue
+      const m = p.items.find((it) => it.id === l.itemId)
+      if (!m) continue
+      const { hw, hh } = mediaBox(l, m, W)
+      want({ ...m, zoom: 1, fit: 'cover' }, [0, 0, hw * 2, hh * 2])
+    }
     for (const [id, s] of this.streams) {
       if (!keep.has(id)) {
         s.dispose()
         this.streams.delete(id)
       }
     }
-    for (const id of this.graded.keys()) if (!p.order.includes(id)) this.graded.delete(id)
+    const shown = new Set([...p.order, ...floatingIds(p)])
+    for (const id of this.graded.keys()) if (!shown.has(id)) this.graded.delete(id)
   }
 
   private grade(id: string, f: Frame, look: Look, still: boolean): Frame {
@@ -54,21 +66,23 @@ export class Compositor {
     }
     this.looks ??= new LookRenderer()
     if (!this.looks.apply(f.source as TexImageSource, f.width, f.height, look, g.canvas)) return f
-    g.key = key
+    g.key = still ? key : ''
     return { source: g.canvas, width: f.width, height: f.height }
   }
 
   async frames(p: Project, t: number): Promise<Map<string, Frame>> {
     const raw = new Map<string, Frame>()
+    const ids = [...p.order, ...floatingIds(p)]
     await Promise.all(
-      p.order.map(async (id) => {
+      ids.map(async (id) => {
         const s = this.streams.get(id)
         if (s) {
           const f = await s.frameAt(t)
           if (f) raw.set(id, f)
           return
         }
-        const bmp = resource(id)?.bitmap
+        const res = resource(id)
+        const bmp = res?.anim ? animFrame(res.anim, t) : res?.bitmap
         if (bmp) raw.set(id, { source: bmp, width: bmp.width, height: bmp.height })
       }),
     )

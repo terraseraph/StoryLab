@@ -1,12 +1,16 @@
 // Filters, crop, sound (music + voiceover) and style panels.
+import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import { ParamPicker, type SurfaceSpec } from './AdjustSurface'
 import { forgetAudio, importAudio } from './audio'
 import { Icon } from './icons'
 import { isIdentity, PRESETS, thumbLooks } from './looks'
 import { registerBlob, resource } from './media'
-import { NO_LOOK, type Look, type LookPreset, type MediaItem, type Project } from './model'
+import { NO_LOOK, type LookPreset, type MediaItem, type Project } from './model'
 import type { Player } from './player'
-import { Sheet } from './Sheets'
+import { cssFill } from './render'
+import { Sheet, SPRING, StoryThumb } from './Sheets'
+import { editedLook, withLook } from './specs'
 
 interface Edit {
   onBegin: () => void
@@ -66,66 +70,63 @@ function LookThumb({ item, preset, active, onPick }: { item: MediaItem | undefin
   )
 }
 
-export function FiltersSheet({ project, item, onLive, onChange, onBegin, onEnd, onClose }: Edit & {
+export function FiltersSheet({ project, item, scope, setScope, spec, onChange, onClose }: {
   project: Project
-  /** The selected panel, if any: the sheet can then edit just that panel. */
+  /** The selected panel or floating item, if any: the sheet can then edit just that one. */
   item: MediaItem | undefined
-  onLive: (p: Project) => void
+  scope: 'story' | 'panel'
+  setScope: (s: 'story' | 'panel') => void
+  spec: SurfaceSpec
   onChange: (p: Project) => void
   onClose: () => void
 }) {
-  const [scope, setScope] = useState<'story' | 'panel'>(item ? 'panel' : 'story')
-  const panel = scope === 'panel' && item
-  const look = panel ? (item.look ?? project.look) : project.look
-  const withLook = (l: Look): Project =>
-    panel ? { ...project, items: project.items.map((m) => (m.id === item.id ? { ...m, look: l } : m)) } : { ...project, look: l }
-  const set = (patch: Partial<Look>, commit = false) => (commit ? onChange : onLive)(withLook({ ...look, ...patch }))
-  const sample = item ?? project.items.find((m) => m.id === project.order[0])
-
+  const target = scope === 'panel' ? item : undefined
+  const look = editedLook(project, target)
+  const sample = item ?? project.items.find((m) => m.id === project.order[0] && m.kind !== 'color')
   return (
-    <Sheet title="Filters" onClose={onClose}>
+    <Sheet
+      title="Filters"
+      onClose={onClose}
+      extra={!isIdentity(look) && (
+        <button className="chip ghost small" onClick={() => onChange(withLook(project, target, NO_LOOK))}>
+          Reset
+        </button>
+      )}
+    >
       {item && (
         <div className="chips">
-          <button className={`chip ${scope === 'panel' ? 'on' : ''}`} onClick={() => setScope('panel')}>
-            This panel
-          </button>
-          <button className={`chip ${scope === 'story' ? 'on' : ''}`} onClick={() => setScope('story')}>
+          <Seg on={scope === 'panel'} onClick={() => setScope('panel')} group="scope">
+            This one
+          </Seg>
+          <Seg on={scope === 'story'} onClick={() => setScope('story')} group="scope">
             Whole story
-          </button>
-          {panel && item.look && (
-            <button className="chip ghost" onClick={() => onChange({ ...project, items: project.items.map((m) => (m.id === item.id ? { ...m, look: null } : m)) })}>
+          </Seg>
+          {target?.look && (
+            <button className="chip ghost" onClick={() => onChange({ ...project, items: project.items.map((m) => (m.id === target.id ? { ...m, look: null } : m)) })}>
               Match story
             </button>
           )}
         </div>
       )}
       <div className="scroller">
-        {(Object.keys(PRESETS) as LookPreset[]).map((k) => (
-          <LookThumb key={k} item={sample} preset={k} active={look.preset === k} onPick={() => set({ preset: k, amount: 1 }, true)} />
+        {(Object.keys(PRESETS) as LookPreset[]).map((k, i) => (
+          <motion.div key={k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: i * 0.025 }}>
+            <LookThumb item={sample} preset={k} active={look.preset === k} onPick={() => onChange(withLook(project, target, { ...look, preset: k, amount: 1 }))} />
+          </motion.div>
         ))}
       </div>
-      {look.preset !== 'none' && (
-        <Slider label="Strength" min={0} max={100} value={Math.round(look.amount * 100)} onChange={(v) => set({ amount: v / 100 })} onBegin={onBegin} onEnd={onEnd} />
-      )}
-      {(['brightness', 'contrast', 'saturation', 'warmth'] as const).map((k) => (
-        <Slider
-          key={k}
-          label={k[0].toUpperCase() + k.slice(1)}
-          min={-100}
-          max={100}
-          value={Math.round(look[k] * 100)}
-          format={signed}
-          onChange={(v) => set({ [k]: v / 100 })}
-          onBegin={onBegin}
-          onEnd={onEnd}
-        />
-      ))}
-      {!isIdentity(look) && (
-        <button className="chip ghost reset-chip" onClick={() => onChange(withLook(NO_LOOK))}>
-          {Icon.reset} Reset
-        </button>
-      )}
+      <ParamPicker spec={spec} />
     </Sheet>
+  )
+}
+
+/** A segmented choice whose highlight slides between options. */
+export function Seg({ on, onClick, group, children }: { on: boolean; onClick: () => void; group: string; children: React.ReactNode }) {
+  return (
+    <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${on ? 'on' : ''}`} onClick={onClick}>
+      {on && <motion.span layoutId={`seg-${group}`} className="chip-pill" transition={SPRING} />}
+      <span className="chip-text">{children}</span>
+    </motion.button>
   )
 }
 
@@ -167,54 +168,93 @@ const FRAME_PRESETS: { label: string; p: Partial<Project> }[] = [
   { label: 'Comic', p: { gap: 26, radius: 0, border: 8, borderColor: '#111111', background: '#ffffff' } },
   { label: 'Gallery', p: { gap: 40, radius: 0, border: 0, background: '#f4efe6' } },
   { label: 'Soft', p: { gap: 18, radius: 36, border: 0, background: '#0b0b0f' } },
-  { label: 'Sticker', p: { gap: 30, radius: 28, border: 10, borderColor: '#ffffff', background: '#f2b134' } },
+  { label: 'Sticker', p: { gap: 30, radius: 28, border: 10, borderColor: '#ffffff', background: 'linear(#ff6b9a,#f2b134)' } },
 ]
 
-const BACKGROUNDS = ['#0b0b0f', '#ffffff', '#f4efe6', '#f2b134', '#ff6b9a', '#5ba7f7', '#3dd68c', '#2b2140', '#7a1f2b']
+export const FILLS = [
+  '#0b0b0f', '#ffffff', '#f4efe6', '#f2b134', '#ff6b9a', '#5ba7f7', '#3dd68c', '#2b2140', '#7a1f2b',
+  'linear(#ff6b9a,#f2b134)', 'linear(#5ba7f7,#2b2140)', 'linear(#3dd68c,#5ba7f7)', 'linear(#c9a0f0,#ff6b9a)', 'linear(#f4efe6,#ff9a9d)', 'linear(#2b2140,#0b0b0f)',
+]
 const BORDERS = ['#111111', '#ffffff', '#f2b134', '#ff6b9a', '#5ba7f7']
 
-export function StyleSheet({ project, onLive, onBegin, onEnd, onChange, onClose }: Edit & {
+/** Colour and gradient swatches, plus a custom colour. */
+export function Fills({ value, fills, onPick, onLive, onBegin, onEnd, label }: Edit & {
+  value: string
+  fills: string[]
+  onPick: (f: string) => void
+  onLive: (f: string) => void
+  label: string
+}) {
+  return (
+    <div className="swatches">
+      {fills.map((c, i) => (
+        <motion.button
+          key={c}
+          className={`swatch ${value === c ? 'on' : ''}`}
+          style={{ background: cssFill(c) }}
+          aria-label={`${label} ${c}`}
+          onClick={() => onPick(c)}
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          whileTap={{ scale: 0.85 }}
+          transition={{ ...SPRING, delay: i * 0.015 }}
+        />
+      ))}
+      <label className="swatch custom" aria-label={`Custom ${label.toLowerCase()}`}>
+        <input type="color" value={value.startsWith('#') ? value : '#ffffff'} onFocus={onBegin} onBlur={onEnd} onChange={(e) => onLive(e.target.value)} />
+      </label>
+    </div>
+  )
+}
+
+export function StyleSheet({ project, spec, onLive, onBegin, onEnd, onChange, onClose }: Edit & {
   project: Project
+  spec: SurfaceSpec
   onLive: (p: Project) => void
   onChange: (p: Project) => void
   onClose: () => void
 }) {
-  const hasVideo = project.items.some((m) => m.kind === 'video')
-  const swatches = (colors: string[], key: 'background' | 'borderColor', label: string) => (
-    <div className="swatches">
-      {colors.map((c) => (
-        <button key={c} className={`swatch ${project[key] === c ? 'on' : ''}`} style={{ background: c }} aria-label={`${label} ${c}`} onClick={() => onChange({ ...project, [key]: c })} />
-      ))}
-      <label className="swatch custom" aria-label={`Custom ${label.toLowerCase()}`}>
-        <input type="color" value={project[key]} onFocus={onBegin} onBlur={onEnd} onChange={(e) => onLive({ ...project, [key]: e.target.value })} />
-      </label>
-    </div>
-  )
   return (
     <Sheet title="Style" onClose={onClose}>
-      <div className="chips">
-        {FRAME_PRESETS.map((f) => (
-          <button key={f.label} className="chip" onClick={() => onChange({ ...project, ...f.p })}>
-            {f.label}
-          </button>
+      <div className="scroller">
+        {FRAME_PRESETS.map((f, i) => (
+          <motion.button
+            key={f.label}
+            className="layout-thumb"
+            onClick={() => onChange({ ...project, ...f.p })}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...SPRING, delay: i * 0.03 }}
+            whileTap={{ scale: 0.94 }}
+          >
+            <StoryThumb project={{ ...project, ...f.p }} width={54} />
+            <span>{f.label}</span>
+          </motion.button>
         ))}
       </div>
       <p className="sub">Background</p>
-      {swatches(BACKGROUNDS, 'background', 'Background')}
-      <Slider label="Spacing" min={0} max={60} value={project.gap} onChange={(v) => onLive({ ...project, gap: v })} onBegin={onBegin} onEnd={onEnd} />
-      <Slider label="Corners" min={0} max={80} value={project.radius} onChange={(v) => onLive({ ...project, radius: v })} onBegin={onBegin} onEnd={onEnd} />
-      <Slider label="Border" min={0} max={24} value={project.border} onChange={(v) => onLive({ ...project, border: v })} onBegin={onBegin} onEnd={onEnd} />
-      {project.border > 0 && swatches(BORDERS, 'borderColor', 'Border')}
-      {!hasVideo && (
-        <div className="chips">
-          <span className="chip-label">Length</span>
-          {[3, 5, 8, 10, 15].map((s) => (
-            <button key={s} className={`chip ${project.stillDuration === s ? 'on' : ''}`} onClick={() => onChange({ ...project, stillDuration: s })}>
-              {s}s
-            </button>
-          ))}
-        </div>
+      <Fills label="Background" value={project.background} fills={FILLS} onPick={(c) => onChange({ ...project, background: c })} onLive={(c) => onLive({ ...project, background: c })} onBegin={onBegin} onEnd={onEnd} />
+      <ParamPicker spec={spec} />
+      {project.border > 0 && (
+        <>
+          <p className="sub">Border colour</p>
+          <Fills label="Border" value={project.borderColor} fills={BORDERS} onPick={(c) => onChange({ ...project, borderColor: c })} onLive={(c) => onLive({ ...project, borderColor: c })} onBegin={onBegin} onEnd={onEnd} />
+        </>
       )}
+    </Sheet>
+  )
+}
+
+/** Fill for a colour panel or colour block. */
+export function ColorSheet({ item, onLive, onChange, onBegin, onEnd, onClose }: Edit & {
+  item: MediaItem
+  onLive: (color: string) => void
+  onChange: (color: string) => void
+  onClose: () => void
+}) {
+  return (
+    <Sheet title="Colour" onClose={onClose}>
+      <Fills label="Colour" value={item.color ?? '#ffffff'} fills={FILLS} onPick={onChange} onLive={onLive} onBegin={onBegin} onEnd={onEnd} />
     </Sheet>
   )
 }

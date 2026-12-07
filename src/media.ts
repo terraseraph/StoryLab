@@ -14,6 +14,8 @@ export interface Resource {
   audio?: InputAudioTrack
   bitmap?: ImageBitmap
   thumb?: ImageBitmap
+  /** Animated GIF/WebP frames, with each frame's start time (s) and the loop length. */
+  anim?: { frames: ImageBitmap[]; starts: number[]; total: number }
 }
 
 const registry = new Map<string, Resource>()
@@ -28,6 +30,7 @@ export function release(id: string) {
   const r = registry.get(id)
   r?.bitmap?.close()
   r?.thumb?.close()
+  r?.anim?.frames.forEach((f) => f.close())
   r?.input?.dispose()
   registry.delete(id)
 }
@@ -84,6 +87,63 @@ async function loadImage(id: string, blob: Blob): Promise<{ res: Resource; w: nu
   return { res, w, h }
 }
 
+const MAX_ANIM = 720
+const MAX_ANIM_FRAMES = 300
+const mightAnimate = (b: Blob & { name?: string }) => /image\/(gif|webp|apng)/i.test(b.type) || /\.(gif|webp)$/i.test(b.name ?? '')
+
+/**
+ * Animated GIF / WebP through the browser's ImageDecoder (WebCodecs). Frames are downscaled to 720 px and kept as
+ * bitmaps (stickers are small and short). Returns null for a still image or where ImageDecoder is missing.
+ */
+async function loadAnim(id: string, blob: Blob): Promise<{ res: Resource; w: number; h: number; total: number } | null> {
+  if (typeof ImageDecoder === 'undefined' || !mightAnimate(blob)) return null
+  const type = blob.type || (/\.webp$/i.test((blob as File).name ?? '') ? 'image/webp' : 'image/gif')
+  if (!(await ImageDecoder.isTypeSupported(type))) return null
+  const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type })
+  try {
+    await dec.tracks.ready
+    const track = dec.tracks.selectedTrack
+    await dec.completed
+    const count = Math.min(track?.frameCount ?? 1, MAX_ANIM_FRAMES)
+    if (count < 2) return null
+    const frames: ImageBitmap[] = []
+    const starts: number[] = []
+    let t = 0
+    let w = 0
+    let h = 0
+    for (let i = 0; i < count; i++) {
+      const { image } = await dec.decode({ frameIndex: i })
+      w = image.displayWidth
+      h = image.displayHeight
+      const k = Math.min(1, MAX_ANIM / Math.max(w, h))
+      frames.push(await createImageBitmap(image, { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k) }))
+      starts.push(t)
+      // GIFs often say 0 ms per frame; browsers show those at 100 ms.
+      t += Math.max(0.02, (image.duration ?? 100_000) / 1e6 || 0.1)
+      image.close()
+    }
+    const thumb = await createImageBitmap(frames[0], { resizeWidth: 200, resizeHeight: Math.max(1, Math.round((200 * h) / w)) })
+    const res: Resource = { blob, anim: { frames, starts, total: t }, thumb, bitmap: frames[0] }
+    registry.set(id, res)
+    return { res, w, h, total: t }
+  } finally {
+    dec.close()
+  }
+}
+
+/** The animation frame showing at story time t (looping). */
+export function animFrame(a: NonNullable<Resource['anim']>, t: number): ImageBitmap {
+  const local = t % a.total
+  let lo = 0
+  let hi = a.starts.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (a.starts[mid] <= local) lo = mid
+    else hi = mid - 1
+  }
+  return a.frames[lo]
+}
+
 /** Video decoding (WebCodecs) only exists on secure pages: https, or localhost. */
 export const canDecodeVideo = () => typeof VideoDecoder !== 'undefined'
 export const INSECURE_MSG = 'Videos need a secure (https) page. Open StoryLab from its https link to use video.'
@@ -116,6 +176,8 @@ export async function importFile(file: File): Promise<MediaItem> {
     const v = await loadVideo(id, file)
     return { ...base, kind: 'video', width: v.w, height: v.h, duration: v.duration, hasAudio: !!v.res.audio, trimStart: v.first, trimEnd: v.duration }
   }
+  const anim = await loadAnim(id, file).catch(() => null)
+  if (anim) return { ...base, kind: 'anim', width: anim.w, height: anim.h, duration: anim.total, hasAudio: false, trimStart: 0, trimEnd: anim.total }
   const im = await loadImage(id, file)
   return { ...base, kind: 'image', width: im.w, height: im.h, duration: 0, hasAudio: false, trimStart: 0, trimEnd: 0 }
 }
@@ -123,7 +185,8 @@ export async function importFile(file: File): Promise<MediaItem> {
 /** Re-open a saved draft's media. */
 export async function restoreMedia(m: MediaItem, blob: Blob) {
   if (m.kind === 'video') await loadVideo(m.id, blob)
-  else await loadImage(m.id, blob)
+  else if (m.kind === 'anim') (await loadAnim(m.id, blob)) ?? (await loadImage(m.id, blob))
+  else if (m.kind === 'image') await loadImage(m.id, blob)
 }
 
 const STEPS = [160, 240, 320, 480, 640, 720, 960, 1080, 1280, 1440, 1920, 2160, 2560, 3840]

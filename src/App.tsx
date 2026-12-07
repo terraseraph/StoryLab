@@ -1,19 +1,43 @@
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { addItems, addText, bringTextForward, removeItem, removeText, replaceItem, updateItem, updateText } from './actions'
+import {
+  addFloating,
+  addItems,
+  addText,
+  bringToFront,
+  colorItem,
+  dockLayer,
+  duplicateLayer,
+  popOut,
+  removeItem,
+  removeLayer,
+  replaceItem,
+  roomLeft,
+  setLayout,
+  updateItem,
+  updateLayer,
+} from './actions'
+import { AddSheet, type AddKind } from './AddSheet'
+import { ParamPicker, type Param, type SurfaceSpec } from './AdjustSurface'
 import { clearDraft, hasDraft, loadDraft, saveDraft } from './draft'
 import { Icon } from './icons'
+import { LayersSheet } from './LayersSheet'
 import { layoutById } from './layouts'
+import { LayoutPicker } from './LayoutPicker'
 import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
-import { emptyProject, MAX_ITEMS, type Project } from './model'
+import { emptyProject, type Layer, type MediaItem, type Project } from './model'
+import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, StyleSheet } from './Panels'
 import { Player } from './player'
-import { CropSheet, FiltersSheet, SoundSheet, StyleSheet } from './Panels'
-import { ExportSheet, LayoutSheet, TextEditor, TrimSheet } from './Sheets'
+import { panelFractions } from './render'
+import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
+import { filterParams, styleParams } from './specs'
 import { Stage, type Selection } from './Stage'
 import { useHistory } from './useHistory'
 
-type Panel = 'layout' | 'style' | 'sound' | 'trim' | 'filters' | 'crop' | null
+type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | null
+type Screen = 'home' | 'pick' | 'edit'
 
-const ACCEPT = 'image/*,video/*,.heic,.heif'
+const ACCEPT = 'image/*,video/*,.heic,.heif,.gif,.webp'
 
 function pickFiles(multiple: boolean): Promise<File[]> {
   return new Promise((resolve) => {
@@ -23,18 +47,25 @@ function pickFiles(multiple: boolean): Promise<File[]> {
   })
 }
 
+/** The surface panels (the story becomes a slider while they're open). */
+const SURFACE_PANELS: Panel[] = ['filters', 'style', 'adjust']
+
 export function App() {
   const h = useHistory<Project>(emptyProject())
   const { project, commit, live, begin, end } = h
   const player = useMemo(() => new Player(), [])
+  const [screen, setScreen] = useState<Screen>('home')
   const [selection, setSelection] = useState<Selection>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [editingText, setEditingText] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [clean, setClean] = useState(false)
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState('')
   const [draft, setDraft] = useState(false)
   const [ready, setReady] = useState(false)
+  const [filterScope, setFilterScope] = useState<'story' | 'panel'>('story')
+  const [paramSel, setParamSel] = useState<Record<string, string>>({})
 
   const say = useCallback((msg: string) => {
     setToast(msg)
@@ -48,22 +79,22 @@ export function App() {
       .finally(() => setReady(true))
   }, [])
 
-  // Autosave, debounced.
+  // Autosave, debounced, once a story has been started.
   useEffect(() => {
-    if (!project.items.length) return
+    if (screen === 'home') return
     const id = window.setTimeout(() => saveDraft(project).catch(() => undefined), 600)
     return () => clearTimeout(id)
-  }, [project])
+  }, [project, screen])
 
   const importMany = async (files: File[]) => {
     if (!files.length) return []
-    const room = MAX_ITEMS - project.items.length
+    const room = roomLeft(project)
     if (room <= 0) {
-      say(`A story holds up to ${MAX_ITEMS} photos and videos.`)
+      say('A story holds up to 9 photos, videos and colours.')
       return []
     }
-    if (files.length > room) say(`Added the first ${room}: a story holds up to ${MAX_ITEMS}.`)
-    const out = []
+    if (files.length > room) say(`Added the first ${room}: a story holds up to 9.`)
+    const out: MediaItem[] = []
     const failed: string[] = []
     for (const [i, f] of files.slice(0, room).entries()) {
       setBusy(`Opening ${i + 1} of ${Math.min(files.length, room)}…`)
@@ -79,30 +110,57 @@ export function App() {
     return out
   }
 
-  const add = async () => {
+  /** Into the layout. The first import starts the history, so undo never lands on an empty story. */
+  const addToLayout = async () => {
     const items = await importMany(await pickFiles(true))
-    if (items.length) {
-      // The first import starts the history, so undo never lands back on an empty story.
-      if (!project.items.length) h.reset(addItems(project, items))
-      else commit((p) => addItems(p, items))
-      setSelection(null)
-    }
+    if (!items.length) return
+    setPanel(null)
+    setSelection(null)
+    if (screen === 'home') h.reset(addItems(emptyProject(), items))
+    else commit((p) => addItems(p, items))
+    // Show the layout it picked, so the auto layout is visible and easy to change.
+    setScreen(project.order.length + items.length > 1 ? 'pick' : 'edit')
   }
 
-  const replace = async (index: number) => {
-    const [item] = await importMany(await pickFiles(false))
-    const old = project.order[index]
-    if (item && old) commit((p) => replaceItem(p, old, item))
+  const addOnTop = async () => {
+    const items = await importMany(await pickFiles(true))
+    if (!items.length) return
+    const [next, id] = addFloating(project, items)
+    commit(() => next)
+    setPanel(null)
+    if (id) setSelection({ kind: 'layer', id })
+  }
+
+  const onAdd = (k: AddKind) => {
+    if (k === 'layout') return void addToLayout()
+    if (k === 'floating') return void addOnTop()
+    const item = colorItem(k === 'colorPanel' ? '#f2b134' : 'linear(#ff6b9a,#f2b134)')
+    if (k === 'colorPanel') {
+      commit((p) => addItems(p, [item]))
+      setSelection({ kind: 'slot', index: project.order.length })
+    } else {
+      const [next, id] = addFloating(project, [item])
+      commit(() => next)
+      if (id) setSelection({ kind: 'layer', id })
+    }
+    setPanel('color')
+  }
+
+  const startBlank = () => {
+    h.reset(emptyProject())
+    setScreen('edit')
   }
 
   const continueDraft = async () => {
-    setBusy('Opening your draft…')
+    setBusy('Opening your story…')
     try {
       const d = await loadDraft()
       if (d) {
         let p = d.project
-        if (layoutById(p.layoutId)?.rects.length !== p.order.length) p = addItems({ ...p, items: [], order: [] }, p.items)
+        if (p.order.length && layoutById(p.layoutId)?.rects.length !== p.order.length) p = setLayout(p, '')
+        if (p.order.length && !layoutById(p.layoutId)) p = addItems({ ...p, items: p.items.filter((m) => !p.order.includes(m.id)), order: [] }, p.items.filter((m) => p.order.includes(m.id)))
         h.reset(p)
+        setScreen('edit')
         if (d.missing) say(`${d.missing} item${d.missing > 1 ? 's' : ''} couldn't be reopened.`)
       }
     } finally {
@@ -111,7 +169,7 @@ export function App() {
   }
 
   const startOver = async () => {
-    if (project.items.length && !confirm('Start a new story? This one will be cleared.')) return
+    if ((project.items.length || project.layers.length) && !confirm('Start a new story? This one will be cleared.')) return
     player.pause()
     project.items.forEach((m) => release(m.id))
     await clearDraft()
@@ -119,10 +177,91 @@ export function App() {
     h.reset(emptyProject())
     setSelection(null)
     setPanel(null)
+    setScreen('home')
   }
 
-  // Keyboard: undo/redo, delete, arrow-nudge the selected text.
+  // ---- selection helpers ----
+  const selLayer: Layer | undefined = selection?.kind === 'layer' ? project.layers.find((l) => l.id === selection.id) : undefined
+  const selItem: MediaItem | undefined =
+    selection?.kind === 'slot'
+      ? project.items.find((m) => m.id === project.order[selection.index])
+      : selLayer?.type === 'media'
+        ? project.items.find((m) => m.id === selLayer.itemId)
+        : undefined
+
+  // A selection that no longer exists (undo, delete) clears itself.
   useEffect(() => {
+    if (selection?.kind === 'slot' && selection.index >= project.order.length) setSelection(null)
+    if (selection?.kind === 'layer' && !project.layers.some((l) => l.id === selection.id)) setSelection(null)
+  }, [project, selection])
+
+  const deselect = () => {
+    setSelection(null)
+    setPanel((cur) => (cur && ['trim', 'crop', 'color', 'adjust'].includes(cur) ? null : cur))
+  }
+
+  const openPanel = (p: Panel) => {
+    if (p === 'filters') setFilterScope(selItem && selItem.kind !== 'color' ? 'panel' : 'story')
+    setClean(false)
+    setPanel((cur) => (cur === p ? null : p))
+  }
+
+  /** New text: a caption inside panel `slot` when given, else a title that steps down the canvas. */
+  const newText = (slot?: number) => {
+    begin()
+    const rect = slot !== undefined ? panelFractions(project)[slot] : undefined
+    const [p, id] = addText(project, rect)
+    live(() => p)
+    setPanel(null)
+    setSelection({ kind: 'layer', id })
+    setEditingText(id)
+  }
+
+  const replace = async () => {
+    const [item] = await importMany(await pickFiles(false))
+    if (item && selItem) commit((p) => replaceItem(p, selItem.id, item))
+  }
+
+  // ---- the adjust surface ----
+  const setLive = (p: Project) => live(() => p)
+  const spec = (key: string, params: Param[]): SurfaceSpec => {
+    const sel = params.some((x) => x.key === paramSel[key]) ? paramSel[key] : (params[0]?.key ?? '')
+    return { params, sel, setSel: (k) => setParamSel((s) => ({ ...s, [key]: k })), onBegin: begin, onEnd: end }
+  }
+  const filterTarget = filterScope === 'panel' && selItem?.kind !== 'color' ? selItem : undefined
+  const layerParams = (): Param[] => {
+    if (!selLayer) return []
+    const set = (patch: Partial<Layer>) => live((p) => updateLayer(p, selLayer.id, patch))
+    const out: Param[] = [
+      {
+        key: 'size',
+        label: 'Size',
+        value: Math.round(selLayer.scale * 100),
+        min: selLayer.type === 'text' ? 30 : 5,
+        max: selLayer.type === 'text' ? 600 : 200,
+        reset: 100,
+        fmt: (v) => `${v}%`,
+        onChange: (v) => set({ scale: v / 100 }),
+      },
+    ]
+    if (selLayer.type === 'media') {
+      out.push({ key: 'opacity', label: 'Opacity', value: Math.round(selLayer.opacity * 100), min: 0, max: 100, reset: 100, fmt: (v) => `${v}%`, track: ['#00000000', '#ffffff'], onChange: (v) => set({ opacity: v / 100 }) })
+    }
+    out.push({ key: 'rotate', label: 'Rotate', value: Math.round((selLayer.rotation * 180) / Math.PI), min: -180, max: 180, fmt: (v) => `${v}°`, onChange: (v) => set({ rotation: (v * Math.PI) / 180 }) })
+    return out
+  }
+  const surface: SurfaceSpec | null =
+    panel === 'filters'
+      ? spec('filters', filterParams(project, filterTarget, setLive))
+      : panel === 'style'
+        ? spec('style', styleParams(project, setLive))
+        : panel === 'adjust' && selLayer
+          ? spec('adjust', layerParams())
+          : null
+
+  // Keyboard: undo/redo, play, delete, arrow-nudge the selected layer.
+  useEffect(() => {
+    if (screen !== 'edit') return
     const onKey = (e: KeyboardEvent) => {
       if (editingText || (e.target as HTMLElement).closest('input, textarea')) return
       const mod = e.ctrlKey || e.metaKey
@@ -135,281 +274,416 @@ export function App() {
         e.preventDefault()
         if (player.playing) player.pause()
         else player.play()
-      } else if (selection?.kind === 'text') {
+      } else if (e.key === 'Escape') deselect()
+      else if (selLayer) {
         const d = e.shiftKey ? 0.02 : 0.004
         const nudge: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }
         if (nudge[e.key]) {
           e.preventDefault()
-          const t = project.texts.find((x) => x.id === selection.id)
-          if (t) commit((p) => updateText(p, t.id, { x: t.x + nudge[e.key][0], y: t.y + nudge[e.key][1] }))
+          commit((p) => updateLayer(p, selLayer.id, { x: selLayer.x + nudge[e.key][0], y: selLayer.y + nudge[e.key][1] }))
         } else if (e.key === 'Delete' || e.key === 'Backspace') {
-          commit((p) => removeText(p, selection.id))
+          commit((p) => removeLayer(p, selLayer.id))
           setSelection(null)
-        } else if (e.key === 'Enter') setEditingText(selection.id)
+        } else if (e.key === 'Enter' && selLayer.type === 'text') setEditingText(selLayer.id)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [editingText, h, player, project, selection, commit])
+  })
 
   const time = useSyncExternalStore(player.subscribe, () => player.time)
   const playing = useSyncExternalStore(player.subscribe, () => player.playing)
   const duration = useSyncExternalStore(player.subscribe, () => player.duration)
 
-  if (!project.items.length) {
+  // ---------------- screens ----------------
+  if (screen === 'home') {
     return (
-      <div className="home">
-        <div className="home-mark" aria-hidden>
-          <span />
-          <span />
-          <span />
+      <MotionConfig reducedMotion="user">
+        <div className="home">
+          <motion.div className="home-mark" aria-hidden initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.09 } } }}>
+            {[0, 1, 2].map((i) => (
+              <motion.span key={i} variants={{ hidden: { scale: 0, opacity: 0 }, show: { scale: 1, opacity: 1, transition: { type: 'spring', bounce: 0.55, visualDuration: 0.45 } } }} />
+            ))}
+          </motion.div>
+          <motion.h1 initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...SPRING, delay: 0.25 }}>
+            StoryLab
+          </motion.h1>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }}>
+            Photos and videos in, one story video out.
+          </motion.p>
+          {!canDecodeVideo() && <p className="warn">{INSECURE_MSG}</p>}
+          {[
+            <motion.button key="add" className="big-btn primary" onClick={addToLayout} disabled={!!busy} whileTap={{ scale: 0.95 }}>
+              {Icon.plus} Add photos & videos
+            </motion.button>,
+            <motion.button key="blank" className="big-btn" onClick={startBlank} disabled={!!busy} whileTap={{ scale: 0.95 }}>
+              {Icon.blank} Start with a blank canvas
+            </motion.button>,
+            ready && draft ? (
+              <motion.button key="draft" className="big-btn ghost-btn" onClick={continueDraft} disabled={!!busy} whileTap={{ scale: 0.95 }}>
+                Continue your story
+              </motion.button>
+            ) : null,
+          ].map((el, i) =>
+            el ? (
+              <motion.div key={i} className="home-btn" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...SPRING, delay: 0.4 + i * 0.07 }}>
+                {el}
+              </motion.div>
+            ) : null,
+          )}
+          <Toast text={busy || toast} />
         </div>
-        <h1>StoryLab</h1>
-        <p>Photos and videos in, one story video out.</p>
-        {!canDecodeVideo() && <p className="warn">{INSECURE_MSG}</p>}
-        <button className="big-btn primary" onClick={add} disabled={!!busy}>
-          {Icon.plus} Add photos & videos
-        </button>
-        {ready && draft && (
-          <button className="big-btn" onClick={continueDraft} disabled={!!busy}>
-            Continue your story
-          </button>
-        )}
-        {busy && <p className="hint">{busy}</p>}
-        {toast && <div className="toast">{toast}</div>}
-      </div>
+      </MotionConfig>
     )
   }
 
-  const slotItem = selection?.kind === 'slot' ? project.items.find((m) => m.id === project.order[selection.index]) : undefined
-  const textLayer = editingText ? project.texts.find((t) => t.id === editingText) : undefined
+  if (screen === 'pick') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <LayoutPicker
+          project={project}
+          onClose={() => setScreen('edit')}
+          onPick={(layoutId, aspect) => {
+            commit((p) => ({ ...setLayout(p, layoutId), aspect }))
+            setScreen('edit')
+          }}
+        />
+      </MotionConfig>
+    )
+  }
 
+  const textLayer = editingText ? project.layers.find((l): l is Extract<Layer, { type: 'text' }> => l.id === editingText && l.type === 'text') : undefined
   const doneText = () => {
     if (textLayer && !textLayer.text.trim()) {
-      live((p) => removeText(p, textLayer.id))
+      live((p) => removeLayer(p, textLayer.id))
       setSelection(null)
     }
     end()
     setEditingText(null)
   }
 
-  const openPanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p))
-
-  const deselect = () => {
-    setSelection(null)
-    setPanel((cur) => (cur === 'trim' || cur === 'crop' ? null : cur))
+  // ---- the contextual dock ----
+  let dockKey = 'main'
+  let tools: ReactNode[]
+  const T = (key: string, icon: ReactNode, label: string, onClick: () => void, on = false, disabled = false) => (
+    <Tool key={key} icon={icon} label={label} onClick={onClick} on={on} disabled={disabled} />
+  )
+  const back = T('back', Icon.back, 'Back', deselect)
+  if (selItem && (selection?.kind === 'slot' || selLayer?.type === 'media')) {
+    const floating = selection?.kind === 'layer'
+    const isMedia = selItem.kind !== 'color'
+    dockKey = `${floating ? 'float' : 'slot'}-${selItem.kind}`
+    tools = [
+      back,
+      floating && T('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), panel === 'adjust'),
+      !floating && isMedia && T('crop', Icon.crop, 'Crop', () => openPanel('crop'), panel === 'crop'),
+      isMedia && T('filter', Icon.filter, 'Filter', () => openPanel('filters'), panel === 'filters'),
+      !isMedia && T('color', Icon.palette, 'Colour', () => openPanel('color'), panel === 'color'),
+      selItem.kind === 'video' && T('trim', Icon.trim, 'Trim', () => openPanel('trim'), panel === 'trim'),
+      selItem.kind === 'video' &&
+        T('loop', Icon.loop, selItem.end === 'loop' ? 'Loops' : 'Holds end', () => commit((p) => updateItem(p, selItem.id, { end: selItem.end === 'loop' ? 'freeze' : 'loop' })), selItem.end === 'loop'),
+      selItem.hasAudio &&
+        T('sound', project.audioFrom === selItem.id ? Icon.sound : Icon.mute, project.audioFrom === selItem.id ? 'Its sound' : 'Use sound', () => commit((p) => ({ ...p, audioFrom: p.audioFrom === selItem.id ? null : selItem.id })), project.audioFrom === selItem.id),
+      !floating && T('caption', Icon.caption, 'Caption', () => newText((selection as { index: number }).index)),
+      !floating &&
+        T('popout', Icon.popout, 'Pop out', () => {
+          const [p, id] = popOut(project, (selection as { index: number }).index)
+          commit(() => p)
+          setPanel(null)
+          setSelection({ kind: 'layer', id })
+        }),
+      floating &&
+        T('dock', Icon.dock, 'Into layout', () => {
+          commit((p) => dockLayer(p, selLayer!.id))
+          setSelection(null)
+          setPanel(null)
+        }),
+      floating && T('dup', Icon.duplicate, 'Duplicate', () => {
+        const [p, id] = duplicateLayer(project, selLayer!.id)
+        commit(() => p)
+        setSelection({ kind: 'layer', id })
+      }),
+      floating && T('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, selLayer!.id))),
+      isMedia && T('replace', Icon.replace, 'Replace', replace),
+      T('remove', Icon.trash, 'Remove', () => {
+        commit((p) => (floating ? removeLayer(p, selLayer!.id) : removeItem(p, selItem.id)))
+        setSelection(null)
+        setPanel(null)
+      }),
+    ].filter(Boolean) as ReactNode[]
+  } else if (selLayer?.type === 'text') {
+    dockKey = 'text'
+    tools = [
+      back,
+      T('edit', Icon.text, 'Edit', () => {
+        begin()
+        setEditingText(selLayer.id)
+      }),
+      T('adjust', Icon.adjust, 'Adjust', () => openPanel('adjust'), panel === 'adjust'),
+      T('dup', Icon.duplicate, 'Duplicate', () => {
+        const [p, id] = duplicateLayer(project, selLayer.id)
+        commit(() => p)
+        setSelection({ kind: 'layer', id })
+      }),
+      T('front', Icon.front, 'To front', () => commit((p) => bringToFront(p, selLayer.id))),
+      T('delete', Icon.trash, 'Delete', () => {
+        commit((p) => removeLayer(p, selLayer.id))
+        setSelection(null)
+      }),
+    ]
+  } else {
+    tools = [
+      T('add', Icon.plus, 'Add', () => openPanel('add'), panel === 'add', !!busy),
+      T('layout', Icon.layout, 'Layout', () => openPanel('layout'), panel === 'layout', project.order.length === 0),
+      T('filters', Icon.filter, 'Filters', () => openPanel('filters'), panel === 'filters'),
+      T('text', Icon.text, 'Text', () => newText()),
+      T('style', Icon.style, 'Style', () => openPanel('style'), panel === 'style'),
+      T('sound', Icon.sound, 'Sound', () => openPanel('sound'), panel === 'sound'),
+    ]
   }
 
-  /** New text: a caption inside panel `slot` when given, else a title that steps down the canvas. */
-  const newText = (slot?: number) => {
-    begin()
-    const rect = slot !== undefined ? layoutById(project.layoutId)?.rects[slot] : undefined
-    const [p, id] = addText(project, rect)
-    live(() => p)
-    setPanel(null)
-    setSelection({ kind: 'text', id })
-    setEditingText(id)
-  }
+  const close = () => setPanel(null)
+  const sheet = (() => {
+    switch (panel) {
+      case 'add':
+        return <AddSheet key="add" room={roomLeft(project)} onPick={onAdd} onClose={close} />
+      case 'layout':
+        return <LayoutSheet key="layout" project={project} onChange={(p) => commit(() => p)} onClose={close} />
+      case 'style':
+        return <StyleSheet key="style" project={project} spec={surface!} onLive={setLive} onBegin={begin} onEnd={end} onChange={(p) => commit(() => p)} onClose={close} />
+      case 'sound':
+        return <SoundSheet key="sound" project={project} player={player} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} onClose={close} say={say} />
+      case 'filters':
+        return (
+          <FiltersSheet
+            key="filters"
+            project={project}
+            item={selItem?.kind !== 'color' ? selItem : undefined}
+            scope={filterScope}
+            setScope={setFilterScope}
+            spec={surface!}
+            onChange={(p) => commit(() => p)}
+            onClose={close}
+          />
+        )
+      case 'crop':
+        return selItem ? (
+          <CropSheet
+            key="crop"
+            item={selItem}
+            onLive={(patch) => live((p) => updateItem(p, selItem.id, patch))}
+            onChange={(patch) => commit((p) => updateItem(p, selItem.id, patch))}
+            onBegin={begin}
+            onEnd={end}
+            onClose={close}
+          />
+        ) : null
+      case 'color':
+        return selItem?.kind === 'color' ? (
+          <ColorSheet
+            key="color"
+            item={selItem}
+            onLive={(color) => live((p) => updateItem(p, selItem.id, { color }))}
+            onChange={(color) => commit((p) => updateItem(p, selItem.id, { color }))}
+            onBegin={begin}
+            onEnd={end}
+            onClose={close}
+          />
+        ) : null
+      case 'trim':
+        return selItem?.kind === 'video' ? (
+          <TrimSheet key="trim" item={selItem} player={player} onLive={(patch) => live((p) => updateItem(p, selItem.id, patch))} onBegin={begin} onEnd={end} onClose={close} />
+        ) : null
+      case 'length':
+        return <LengthSheet key="length" project={project} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} onClose={close} />
+      case 'layers':
+        return (
+          <LayersSheet
+            key="layers"
+            project={project}
+            selection={selection}
+            onSelect={setSelection}
+            onLive={setLive}
+            onChange={(p) => commit(() => p)}
+            onBegin={begin}
+            onEnd={end}
+            onBackground={() => {
+              setSelection(null)
+              setPanel('style')
+            }}
+            onClose={close}
+          />
+        )
+      case 'adjust':
+        return selLayer && surface ? <AdjustSheet key="adjust" spec={surface} onClose={close} /> : null
+      default:
+        return null
+    }
+  })()
 
   return (
-    <div className="editor">
-      <header className="topbar">
-        <button className="icon-btn" onClick={startOver} aria-label="New story">
-          {Icon.close}
-        </button>
-        <div className="spacer" />
-        <button className="icon-btn" onClick={h.undo} disabled={!h.canUndo} aria-label="Undo">
-          {Icon.undo}
-        </button>
-        <button className="icon-btn" onClick={h.redo} disabled={!h.canRedo} aria-label="Redo">
-          {Icon.redo}
-        </button>
-        <button
-          className="pill-btn"
-          onClick={() => {
-            player.pause()
-            setSelection(null)
-            setPanel(null)
-            setExporting(true)
+    <MotionConfig reducedMotion="user">
+      <div className="editor">
+        <AnimatePresence initial={false}>
+          {!clean && (
+            <motion.header key="top" className="topbar" initial={{ y: -60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -60, opacity: 0 }} transition={SPRING}>
+              <IconBtn label="New story" onClick={startOver}>
+                {Icon.close}
+              </IconBtn>
+              <div className="spacer" />
+              <IconBtn label="Layers" onClick={() => openPanel('layers')} on={panel === 'layers'} badge={project.layers.length || undefined}>
+                {Icon.layers}
+              </IconBtn>
+              <IconBtn label="Undo" onClick={h.undo} disabled={!h.canUndo}>
+                {Icon.undo}
+              </IconBtn>
+              <IconBtn label="Redo" onClick={h.redo} disabled={!h.canRedo}>
+                {Icon.redo}
+              </IconBtn>
+              <motion.button
+                className="pill-btn"
+                whileTap={{ scale: 0.92 }}
+                whileHover={{ scale: 1.04 }}
+                onClick={() => {
+                  player.pause()
+                  setSelection(null)
+                  setPanel(null)
+                  setExporting(true)
+                }}
+              >
+                Export
+              </motion.button>
+            </motion.header>
+          )}
+        </AnimatePresence>
+
+        <Stage
+          project={project}
+          player={player}
+          selection={selection}
+          onSelect={(s) => {
+            setSelection(s)
+            setClean(false)
+            setPanel((cur) => (cur && ['trim', 'crop', 'color', 'adjust'].includes(cur) && !s ? null : cur === 'add' ? null : cur))
           }}
+          onEditText={(id) => {
+            begin()
+            setEditingText(id)
+          }}
+          begin={begin}
+          live={live}
+          end={end}
+          surface={surface && SURFACE_PANELS.includes(panel) ? surface : null}
+          onSurfaceTap={() => setClean((c) => !c)}
+          allGutters={panel === 'layout'}
+          onLayoutChip={project.order.length > 1 ? () => setScreen('pick') : null}
+        />
+
+        <AnimatePresence initial={false}>
+          {!clean && (
+            <motion.footer key="bottom" className="bottom" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} transition={SPRING}>
+              <div className="transport">
+                <IconBtn label={playing ? 'Pause' : 'Play'} onClick={() => (playing ? player.pause() : player.play())}>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.span key={playing ? 'p' : 'r'} className="swap-icon" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ type: 'spring', bounce: 0.4, visualDuration: 0.2 }}>
+                      {playing ? Icon.pause : Icon.play}
+                    </motion.span>
+                  </AnimatePresence>
+                </IconBtn>
+                <input className="scrub" type="range" min={0} max={duration || 1} step={0.01} value={time} aria-label="Position" onChange={(e) => player.seek(Number(e.target.value))} />
+                <motion.button whileTap={{ scale: 0.9 }} className={`time ${panel === 'length' ? 'on' : ''}`} onClick={() => openPanel('length')} aria-label="Story length">
+                  {Icon.clock} {duration.toFixed(1)}s
+                </motion.button>
+              </div>
+
+              <AnimatePresence mode="popLayout">{sheet}</AnimatePresence>
+
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.nav
+                  key={dockKey}
+                  className="dock"
+                  initial="hidden"
+                  animate="show"
+                  exit="exit"
+                  variants={{
+                    hidden: {},
+                    show: { transition: { staggerChildren: 0.025 } },
+                    exit: { opacity: 0, y: 8, transition: { duration: 0.1 } },
+                  }}
+                >
+                  {tools}
+                </motion.nav>
+              </AnimatePresence>
+            </motion.footer>
+          )}
+        </AnimatePresence>
+
+        {textLayer && <TextEditor layer={textLayer} onChange={(patch) => live((p) => updateLayer(p, textLayer.id, patch))} onDone={doneText} />}
+        <AnimatePresence>
+          {exporting && (
+            <ExportSheet key="export" project={project} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
+          )}
+        </AnimatePresence>
+        <Toast text={busy || toast} />
+      </div>
+    </MotionConfig>
+  )
+}
+
+function AdjustSheet({ spec, onClose }: { spec: SurfaceSpec; onClose: () => void }) {
+  return (
+    <Sheet title="Adjust" onClose={onClose}>
+      <ParamPicker spec={spec} />
+    </Sheet>
+  )
+}
+
+function Toast({ text }: { text: string }) {
+  return (
+    <AnimatePresence>
+      {text && (
+        <motion.div
+          key={text}
+          className="toast"
+          initial={{ y: 24, scale: 0.9, opacity: 0, x: '-50%' }}
+          animate={{ y: 0, scale: 1, opacity: 1, x: '-50%' }}
+          exit={{ y: 12, scale: 0.95, opacity: 0, x: '-50%', transition: { duration: 0.15 } }}
+          transition={{ type: 'spring', bounce: 0.4, visualDuration: 0.35 }}
         >
-          Export
-        </button>
-      </header>
+          {text}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
 
-      <Stage
-        project={project}
-        player={player}
-        selection={selection}
-        onSelect={(s) => {
-          setSelection(s)
-          if ((panel === 'trim' || panel === 'crop') && s?.kind !== 'slot') setPanel(null)
-        }}
-        onEditText={(id) => {
-          begin()
-          setEditingText(id)
-        }}
-        begin={begin}
-        live={live}
-        end={end}
-      />
-
-      <footer className="bottom">
-        <div className="transport">
-          <button className="icon-btn" onClick={() => (playing ? player.pause() : player.play())} aria-label={playing ? 'Pause' : 'Play'}>
-            {playing ? Icon.pause : Icon.play}
-          </button>
-          <input
-            className="scrub"
-            type="range"
-            min={0}
-            max={duration || 1}
-            step={0.01}
-            value={time}
-            aria-label="Position"
-            onChange={(e) => player.seek(Number(e.target.value))}
-          />
-          <span className="time">{duration.toFixed(1)}s</span>
-        </div>
-
-        {panel === 'layout' && <LayoutSheet project={project} onChange={(p) => commit(() => p)} onClose={() => setPanel(null)} />}
-        {panel === 'style' && (
-          <StyleSheet
-            project={project}
-            onLive={(p) => live(() => p)}
-            onBegin={begin}
-            onEnd={end}
-            onChange={(p) => commit(() => p)}
-            onClose={() => setPanel(null)}
-          />
+function IconBtn({ label, onClick, children, disabled, on, badge }: { label: string; onClick: () => void; children: ReactNode; disabled?: boolean; on?: boolean; badge?: number }) {
+  return (
+    <motion.button className={`icon-btn ${on ? 'lit' : ''}`} onClick={onClick} disabled={disabled} aria-label={label} whileTap={{ scale: 0.82 }} transition={{ type: 'spring', bounce: 0.5, visualDuration: 0.2 }}>
+      {children}
+      <AnimatePresence>
+        {badge !== undefined && (
+          <motion.span key={badge} className="badge-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', bounce: 0.6, visualDuration: 0.25 }}>
+            {badge}
+          </motion.span>
         )}
-        {panel === 'sound' && (
-          <SoundSheet
-            project={project}
-            player={player}
-            onLive={(p) => live(() => p)}
-            onChange={(p) => commit(() => p)}
-            onBegin={begin}
-            onEnd={end}
-            onClose={() => setPanel(null)}
-            say={say}
-          />
-        )}
-        {panel === 'filters' && (
-          <FiltersSheet
-            key={slotItem?.id ?? 'story'}
-            project={project}
-            item={slotItem}
-            onLive={(p) => live(() => p)}
-            onChange={(p) => commit(() => p)}
-            onBegin={begin}
-            onEnd={end}
-            onClose={() => setPanel(null)}
-          />
-        )}
-        {panel === 'crop' && slotItem && (
-          <CropSheet
-            item={slotItem}
-            onLive={(patch) => live((p) => updateItem(p, slotItem.id, patch))}
-            onChange={(patch) => commit((p) => updateItem(p, slotItem.id, patch))}
-            onBegin={begin}
-            onEnd={end}
-            onClose={() => setPanel(null)}
-          />
-        )}
-        {panel === 'trim' && slotItem?.kind === 'video' && (
-          <TrimSheet
-            item={slotItem}
-            player={player}
-            onLive={(patch) => live((p) => updateItem(p, slotItem.id, patch))}
-            onBegin={begin}
-            onEnd={end}
-            onClose={() => setPanel(null)}
-          />
-        )}
-
-        {selection?.kind === 'slot' && slotItem ? (
-          <nav className="dock">
-            <Tool icon={Icon.back} label="Back" onClick={deselect} />
-            <Tool icon={Icon.crop} label="Crop" on={panel === 'crop'} onClick={() => openPanel('crop')} />
-            <Tool icon={Icon.filter} label="Filter" on={panel === 'filters'} onClick={() => openPanel('filters')} />
-            {slotItem.kind === 'video' && (
-              <Tool icon={Icon.trim} label="Trim" on={panel === 'trim'} onClick={() => openPanel('trim')} />
-            )}
-            {slotItem.kind === 'video' && (
-              <Tool
-                icon={Icon.loop}
-                label={slotItem.end === 'loop' ? 'Loops' : 'Holds end'}
-                on={slotItem.end === 'loop'}
-                onClick={() => commit((p) => updateItem(p, slotItem.id, { end: slotItem.end === 'loop' ? 'freeze' : 'loop' }))}
-              />
-            )}
-            {slotItem.hasAudio && (
-              <Tool
-                icon={project.audioFrom === slotItem.id ? Icon.sound : Icon.mute}
-                label={project.audioFrom === slotItem.id ? 'Its sound' : 'Use sound'}
-                on={project.audioFrom === slotItem.id}
-                onClick={() => commit((p) => ({ ...p, audioFrom: p.audioFrom === slotItem.id ? null : slotItem.id }))}
-              />
-            )}
-            <Tool icon={Icon.caption} label="Caption" onClick={() => newText(selection.index)} />
-            <Tool icon={Icon.replace} label="Replace" onClick={() => replace(selection.index)} />
-            <Tool
-              icon={Icon.trash}
-              label="Remove"
-              onClick={() => {
-                commit((p) => removeItem(p, slotItem.id))
-                setSelection(null)
-                setPanel(null)
-              }}
-            />
-          </nav>
-        ) : selection?.kind === 'text' ? (
-          <nav className="dock">
-            <Tool icon={Icon.back} label="Back" onClick={deselect} />
-            <Tool
-              icon={Icon.text}
-              label="Edit"
-              onClick={() => {
-                begin()
-                setEditingText(selection.id)
-              }}
-            />
-            <Tool icon={Icon.front} label="To front" onClick={() => commit((p) => bringTextForward(p, selection.id))} />
-            <Tool
-              icon={Icon.trash}
-              label="Delete"
-              onClick={() => {
-                commit((p) => removeText(p, selection.id))
-                setSelection(null)
-              }}
-            />
-          </nav>
-        ) : (
-          <nav className="dock">
-            <Tool icon={Icon.plus} label="Add" onClick={add} disabled={project.items.length >= MAX_ITEMS || !!busy} />
-            <Tool icon={Icon.layout} label="Layout" on={panel === 'layout'} onClick={() => openPanel('layout')} />
-            <Tool icon={Icon.filter} label="Filters" on={panel === 'filters'} onClick={() => openPanel('filters')} />
-            <Tool icon={Icon.text} label="Text" onClick={() => newText()} />
-            <Tool icon={Icon.style} label="Style" on={panel === 'style'} onClick={() => openPanel('style')} />
-            <Tool icon={Icon.sound} label="Sound" on={panel === 'sound'} onClick={() => openPanel('sound')} />
-          </nav>
-        )}
-      </footer>
-
-      {textLayer && <TextEditor layer={textLayer} onChange={(patch) => live((p) => updateText(p, textLayer.id, patch))} onDone={doneText} />}
-      {exporting && <ExportSheet project={project} onClose={() => setExporting(false)} />}
-      {busy && <div className="toast">{busy}</div>}
-      {toast && !busy && <div className="toast">{toast}</div>}
-    </div>
+      </AnimatePresence>
+    </motion.button>
   )
 }
 
 function Tool({ icon, label, onClick, on, disabled }: { icon: ReactNode; label: string; onClick: () => void; on?: boolean; disabled?: boolean }) {
   return (
-    <button className={`tool ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled}>
-      {icon}
-      <span>{label}</span>
-    </button>
+    <motion.button
+      className={`tool ${on ? 'on' : ''}`}
+      onClick={onClick}
+      disabled={disabled}
+      variants={{ hidden: { opacity: 0, y: 12, scale: 0.9 }, show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', bounce: 0.35, visualDuration: 0.3 } } }}
+      whileTap={{ scale: 0.86 }}
+    >
+      {on && <motion.span layoutId="tool-pill" className="tool-pill" transition={SPRING} />}
+      <span className="tool-icon">{icon}</span>
+      <span className="tool-label">{label}</span>
+    </motion.button>
   )
 }

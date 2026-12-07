@@ -11,25 +11,39 @@ The feel it aims for: the grid-collage video makers, the speed of an Instagram S
 
 ## What it does today
 
-| Step | What you get |
-| --- | --- |
-| **Add** | Pick up to 9 photos and videos at once (JPEG, PNG, WebP, HEIC, MP4, MOV, WebM). Your selection order is kept. |
-| **Auto layout** | The layout is chosen to fit your media: portrait clips go into tall slots, landscape into wide ones. 26 layouts for 1–9 items, including grids, stacks, big top/left, picture-in-picture, reaction, brick and featured centre. |
-| **Layout picker** | Each preview is drawn from your own media. Canvas sizes: 9:16, 4:5, 1:1, 16:9. |
-| **Arrange** | Drag inside a tile to reframe it, pinch (or scroll on a computer) to zoom, hold and drag one tile onto another to swap. |
-| **Crop & position** | Per panel: Fill or Fit, zoom 100–600 %, left/right and up/down sliders, rotate 90°, flip, reset. |
-| **Filters** | 9 looks (Warm, Cool, Punch, Faded, Vintage, Mono, Noir, Comic, Pop) with strength, plus brightness, contrast, saturation and warmth. Set one for the whole story, and give any panel its own. Previews use your own media. Text and frames are never filtered. |
-| **Per clip** | Crop, filter, trim (filmstrip and handles), loop or hold the last frame, use this clip's sound, add a caption in this panel, replace, remove. |
-| **Text** | Four fonts, plain/label/outline styles, eight colours. Drag to move, pinch to scale, twist to rotate. It snaps to the centre lines and to level. *Caption* drops a label inside the selected panel; new titles step down the canvas instead of piling up. |
-| **Style** | Frame presets (Clean, Comic, Gallery, Soft, Sticker), background colour, spacing, corner radius, panel border width and colour, and story length for photo-only stories. |
-| **Sound** | Any clip's sound with volume. A music track (MP3, M4A, WAV and so on) with start point, volume, and fade in/out; it loops under longer stories. A voiceover recorded over the story, with volume and automatic ducking of the other sound while you talk. |
-| **Undo** | Undo and redo for every edit; each gesture is one step. |
-| **Drafts** | The story autosaves on the device (IndexedDB) and survives a reload or app switch. |
-| **Export** | MP4, H.264 at 30 fps, AAC sound, 1080p or 720p, with progress and Cancel. |
-| **Share** | The system share sheet (Instagram, TikTok, Messages, Photos…) where the browser can share files; *Save video* everywhere. |
+### Actions, by priority
 
-Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, arrows to nudge text, Enter to edit it,
-Delete to remove it.
+| Tier | Where | Actions |
+| --- | --- | --- |
+| **Primary** | Always one tap | Add photos & videos · Choose a layout · Play · Export & share |
+| **Secondary** | Bottom dock | Add · Layout · Filters · Text · Style · Sound, plus Layers, Undo and Redo at the top |
+| **Contextual** | Tap something on the story | Panel: Crop · Filter · Trim · Loop · Sound · Caption · Pop out · Replace · Remove. Floating layer: Adjust · Filter · Into layout · Duplicate · To front. Text: Edit · Adjust · Duplicate · To front · Delete |
+| **Tertiary** | Inside the panels | Canvas shape, spacing, corners, border, frame presets, filter strength and adjustments, zoom and position, trim handles, volumes, fades, ducking, story length |
+
+### Features
+
+| | |
+| --- | --- |
+| **Start** | Pick up to 9 photos, videos and GIFs (JPEG, PNG, WebP, HEIC, GIF, MP4, MOV, WebM), or start with a blank canvas. |
+| **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. 26 layouts for 1–9 items. A chip on the story shows the current layout and reopens the picker. |
+| **Resize panels** | Drag the round handles on the gutters between panels; one side grows as the other shrinks. Handles show on the selected panel, and on every gutter while Layout is open. |
+| **Arrange** | Drag inside a panel to reframe it, pinch (or scroll) to zoom, hold a panel and drag it onto another to swap. |
+| **Floating layers** | Photos, animated GIFs, videos and colour blocks on top of the layout, like text: drag, pinch to resize, twist to rotate, with opacity. *Pop out* turns a panel into a floating layer, and *Into layout* puts it back. |
+| **Layers list** | Everything in the story, top to bottom: tap to select something that's covered, drag to reorder, hide, lock or delete. Panels and the background are listed too. |
+| **Colour** | Solid and gradient colour panels, colour blocks, and gradient backgrounds. No media needed. |
+| **Adjust like ShotLab** | With Filters, Style or Adjust open, the story is the slider. Slide sideways to change the value, up or down to switch setting, with a haptic tick each step and a firm one at zero. Tap the story to hide the controls. The panel shows one setting at a time with a big thumb slider. |
+| **Crop & position** | Per panel: Fill or Fit, zoom 100–600 %, left/right and up/down, rotate 90°, flip, reset. |
+| **Filters** | 9 looks (Warm, Cool, Punch, Faded, Vintage, Mono, Noir, Comic, Pop) with strength, plus brightness, contrast, saturation and warmth. For the whole story or one item. Previews use your own media. Text and frames are never filtered. |
+| **Text** | Four fonts, plain/label/outline styles, eight colours. Drag, pinch, twist; snaps to the centre lines and to level. *Caption* drops a label inside the selected panel. |
+| **Style** | Frame presets previewed on your story (Clean, Comic, Gallery, Soft, Sticker), colour or gradient background, spacing, corners, panel border width and colour. |
+| **Length** | Auto (the longest clip) or any length from 1 to 60 s: tap the time next to the scrubber, or set it on the export screen. Shorter clips hold their last frame or loop. |
+| **Sound** | Any clip's sound with volume. A music track with start point, volume and fades, looping under longer stories. A voiceover recorded over the story, with automatic ducking. |
+| **Motion** | Springy sheets, toolbars, selection ring, toasts, layout carousel and layer list (Motion for React), respecting the system's reduced-motion setting. |
+| **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
+| **Export & share** | MP4, H.264 at 30 fps, AAC sound, 1080p or 720p, with progress and Cancel. Then the share sheet (Instagram, TikTok, Messages…) where supported, and *Save video* everywhere. |
+
+Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, Esc to deselect, arrows to nudge
+a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a panel or resizes a layer.
 
 ## How it works
 
@@ -54,8 +68,8 @@ Delete to remove it.
 
 ```
 src/
-  model.ts       project document (items, slot order, texts, sound, style)
-  layouts.ts     the 26 layouts and best-fit picking
+  model.ts       project document (items, slot order, layers, sound, style, length)
+  layouts.ts     the 26 layouts, best-fit picking, gutters and resizing
   render.ts      drawStory(): shared by preview and export (fit, rotate, flip, borders, text)
   looks.ts       filters: presets + adjustments as one WebGL shader
   audio.ts       clip sound + music + voiceover mix (preview and export)
@@ -64,9 +78,14 @@ src/
   player.ts      live preview loop and audio scheduling
   export.ts      frame-by-frame MP4 encode, share and save
   draft.ts       autosave in IndexedDB (media, music, voice)
-  Stage.tsx      canvas gestures
-  Sheets.tsx     layout / trim / text / export panels
-  Panels.tsx     filters / crop / style / sound panels
+  Stage.tsx      canvas gestures, gutter handles, selection ring
+  AdjustSurface  the story as a slider (ShotLab-style), and the one-setting panel control
+  specs.ts       the settings that surface edits (filters, style)
+  LayoutPicker   the Choose-a-layout step
+  LayersSheet    the layer list
+  AddSheet       what can be added
+  Sheets.tsx     layout / trim / text / length / export panels
+  Panels.tsx     filters / crop / colour / style / sound panels
   App.tsx        screens and docks
 ```
 
@@ -76,6 +95,7 @@ src/
 | --- | --- |
 | Edge (Chromium), Windows desktop, automated | Import of 2 videos and a photo, auto layout, layout switch, text, playback, export. Output: 1080×1920 H.264, 120 frames, AAC 48 kHz, 4.0 s, in 0.9 s. Pan, long-press swap, trim, undo/redo and draft restore all pass. 9 clips: 1080p export in 1.5 s. |
 | Comic strip, automated (Edge) | Video, still and video stacked; Comic frame preset; Comic look on the story and Noir on the middle panel (Fit, rotated, 130 %); caption and title; music and a recorded voiceover. The export (1080×1920, 120 frames, stereo AAC) matches the preview. With the voiceover playing, the music is 12 dB lower and the clip sound 9 dB lower. Photos and videos keep their orientation with filters on. Music and looks survive a reload. |
+| v0.3, automated (Edge, local dev) | Import → Choose a layout (suggested first, swipe, use) → resize panels by dragging a gutter → GIF on top, resized by sliding on the story and switched to Opacity by sliding down → colour panel with a gradient → title → Layers list (hide, order) → Warm filter, strength set by sliding on the story → length 10 s → export: 1080×1920, 300 frames, AAC, with the GIF animating. Blank canvas with colour panels, a colour block and text exports and survives a reload. No page errors. |
 | Android Chrome, real phone | Next: see the device checklist |
 | iPhone Safari and installed PWA | Next: see the device checklist |
 
@@ -95,10 +115,10 @@ HEVC decoder, which is the next WASM module to add.
 ## Next, in order
 
 1. **Real-device pass** using the checklist above. Fix what it finds.
-2. **Comic extras**: speech and thought bubbles with tails, halftone dots, slanted panel layouts.
-3. **Stickers and drawing**: emoji, shapes, arrows, freehand brush, all drawn by the shared renderer.
-4. **ShotLab `.cube` LUTs** as extra looks.
-5. **Free layers**: lift a tile out of the grid and place, scale and rotate it anywhere; layer list with lock and hide.
+2. **Gestures pass on a real phone**: pinch and twist on layers and panels, gutter dragging, and the adjust surface with haptics.
+3. **Comic extras**: speech and thought bubbles with tails, halftone dots, slanted panel layouts.
+4. **Stickers and drawing**: emoji, shapes, arrows, freehand brush, all drawn by the shared renderer.
+5. **ShotLab `.cube` LUTs** as extra looks.
 6. **Templates**: polaroid, scrapbook and before/after splits, with borders and blurred backgrounds.
 7. **Render in a worker** (OffscreenCanvas) so the UI stays responsive during long exports.
 8. **ShotLab handoff**: send selected ShotLab exports straight into a new story.
