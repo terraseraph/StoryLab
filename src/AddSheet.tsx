@@ -2,6 +2,7 @@
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
+import { Seg } from './Panels'
 import { Sheet, SPRING } from './Sheets'
 
 export type AddKind = 'layout' | 'floating' | 'colorPanel' | 'colorBlock'
@@ -13,9 +14,25 @@ const OPTIONS: { kind: AddKind; icon: ReactNode; title: string; sub: string }[] 
   { kind: 'colorBlock', icon: Icon.blank, title: 'Colour block', sub: 'A shape on top' },
 ]
 
-export function AddSheet({ room, onPick, onClose }: { room: number; onPick: (k: AddKind) => void; onClose: () => void }) {
+export function AddSheet({ room, onPick, onClose, source, onSource }: {
+  room: number
+  onPick: (k: AddKind) => void
+  onClose: () => void
+  source: 'gallery' | 'files'
+  onSource: (s: 'gallery' | 'files') => void
+}) {
   return (
     <Sheet title="Add" onClose={onClose} extra={<span className="hint inline">{room} left</span>}>
+      <div className="chips source-row">
+        <span className="chip-label">From</span>
+        <Seg on={source === 'gallery'} onClick={() => onSource('gallery')} group="source">
+          {Icon.image} Gallery
+        </Seg>
+        <Seg on={source === 'files'} onClick={() => onSource('files')} group="source">
+          {Icon.folder} Files
+        </Seg>
+        <span className="hint inline source-hint">{source === 'files' ? 'Drive, Downloads, other apps' : 'Your photos and videos'}</span>
+      </div>
       <div className="add-grid">
         {OPTIONS.map((o, i) => (
           <motion.button

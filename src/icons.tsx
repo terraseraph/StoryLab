@@ -59,5 +59,7 @@ export const Icon = {
   emoji: <I><circle cx="12" cy="12" r="9" /><path d="M8 14.5c1 1.4 2.4 2 4 2s3-.6 4-2" /><circle cx="9" cy="9.5" r="1" fill="currentColor" /><circle cx="15" cy="9.5" r="1" fill="currentColor" /></I>,
   camera: <I><path d="M3.5 8.5h3l2-3h7l2 3h3v11h-17z" /><circle cx="12" cy="13.5" r="3.6" /></I>,
   expand: <I><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></I>,
+  folder: <I><path d="M3 6.5A1.5 1.5 0 014.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0121 8.7v9.8a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 18.5z" /></I>,
+  image: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="9.5" r="1.8" /><path d="M21 16l-5.5-5.5L6 20" /></I>,
   film: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M3 15h18M8 4v5M16 4v5M8 15v5M16 15v5" /></I>,
 }

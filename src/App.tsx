@@ -45,9 +45,25 @@ type Screen = 'home' | 'pick' | 'edit'
 
 const ACCEPT = 'image/*,video/*,.heic,.heif,.gif,.webp'
 
-function pickFiles(multiple: boolean): Promise<File[]> {
+export type Source = 'gallery' | 'files'
+const SOURCE_KEY = 'storylab.source'
+const savedSource = (): Source => {
+  try {
+    return localStorage.getItem(SOURCE_KEY) === 'files' ? 'files' : 'gallery'
+  } catch {
+    return 'gallery'
+  }
+}
+
+/**
+ * Pick media. 'gallery' asks for images and videos, which phones answer with their photo picker; 'files' asks for
+ * any file, which opens the system file picker (Drive, Downloads, other cloud apps). Non-media files are reported
+ * when they fail to open.
+ */
+function pickFiles(multiple: boolean, source: Source = 'gallery'): Promise<File[]> {
   return new Promise((resolve) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: ACCEPT, multiple })
+    const input = Object.assign(document.createElement('input'), { type: 'file', multiple })
+    if (source === 'gallery') input.accept = ACCEPT
     input.onchange = () => resolve([...(input.files ?? [])])
     input.click()
   })
@@ -72,6 +88,15 @@ export function App() {
   const [toast, setToast] = useState('')
   const [draft, setDraft] = useState(false)
   const [ready, setReady] = useState(false)
+  const [source, setSourceState] = useState<Source>(savedSource)
+  const setSource = (s: Source) => {
+    setSourceState(s)
+    try {
+      localStorage.setItem(SOURCE_KEY, s)
+    } catch {
+      /* not remembered */
+    }
+  }
   const [filterScope, setFilterScope] = useState<'story' | 'panel'>('story')
   const [paramSel, setParamSel] = useState<Record<string, string>>({})
 
@@ -119,8 +144,8 @@ export function App() {
   }
 
   /** Into the layout. The first import starts the history, so undo never lands on an empty story. */
-  const addToLayout = async () => {
-    const items = await importMany(await pickFiles(true))
+  const addToLayout = async (from: Source = source) => {
+    const items = await importMany(await pickFiles(true, from))
     if (!items.length) return
     setPanel(null)
     setSelection(null)
@@ -133,7 +158,7 @@ export function App() {
   }
 
   const addOnTop = async () => {
-    const items = await importMany(await pickFiles(true))
+    const items = await importMany(await pickFiles(true, source))
     if (!items.length) return
     const [next, id] = addFloating(project, items)
     commit(() => next)
@@ -142,7 +167,7 @@ export function App() {
   }
 
   const onAdd = (k: AddKind) => {
-    if (k === 'layout') return void addToLayout()
+    if (k === 'layout') return void addToLayout(source)
     if (k === 'floating') return void addOnTop()
     const item = colorItem(k === 'colorPanel' ? '#f2b134' : 'linear(#ff6b9a,#f2b134)')
     if (k === 'colorPanel') {
@@ -259,7 +284,7 @@ export function App() {
   }
 
   const replace = async () => {
-    const [item] = await importMany(await pickFiles(false))
+    const [item] = await importMany(await pickFiles(false, source))
     if (item && selItem) commit((p) => replaceItem(p, selItem.id, item))
   }
 
@@ -351,9 +376,15 @@ export function App() {
           </motion.p>
           {!canDecodeVideo() && <p className="warn">{INSECURE_MSG}</p>}
           {[
-            <motion.button key="add" className="big-btn primary" onClick={addToLayout} disabled={!!busy} whileTap={{ scale: 0.95 }}>
-              {Icon.plus} Add photos & videos
-            </motion.button>,
+            <div key="add" className="add-pair">
+              <motion.button className="big-btn primary" onClick={() => addToLayout('gallery')} disabled={!!busy} whileTap={{ scale: 0.95 }}>
+                {Icon.plus} Add photos & videos
+              </motion.button>
+              <motion.button className="big-btn files-btn" onClick={() => addToLayout('files')} disabled={!!busy} whileTap={{ scale: 0.95 }} aria-label="Choose from Files, Drive and other apps">
+                {Icon.folder}
+                <span>Files</span>
+              </motion.button>
+            </div>,
             <motion.button key="blank" className="big-btn" onClick={startBlank} disabled={!!busy} whileTap={{ scale: 0.95 }}>
               {Icon.blank} Start with a blank canvas
             </motion.button>,
@@ -527,7 +558,7 @@ export function App() {
   const sheet = (() => {
     switch (panel) {
       case 'add':
-        return <AddSheet key="add" room={roomLeft(project)} onPick={onAdd} onClose={close} />
+        return <AddSheet key="add" room={roomLeft(project)} onPick={onAdd} onClose={close} source={source} onSource={setSource} />
       case 'layout':
         return (
           <LayoutSheet

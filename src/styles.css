@@ -600,3 +600,17 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .ps-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px 0 5px; border-radius: 99px; background: var(--panel-2); font-size: 12.5px; font-weight: 650; color: var(--muted); }
 .ps-chip canvas { border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .ps-chip.on { background: var(--accent-dim); color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* ---------- picking from Files ---------- */
+.add-pair { display: flex; gap: 8px; width: 100%; }
+.add-pair .big-btn.primary { flex: 1; }
+.files-btn { flex: none; flex-direction: column; gap: 2px; min-width: 74px; padding: 0 12px; font-size: 12px; }
+.files-btn svg { width: 20px; height: 20px; }
+.source-row { flex-wrap: nowrap; }
+.source-row .chip svg, .source-row .chip-text svg { width: 15px; height: 15px; vertical-align: -3px; }
+.source-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.home .add-pair .big-btn { width: auto; }
+.home .add-pair .big-btn.primary { flex: 1; min-width: 0; white-space: nowrap; }
+.source-row .chip { flex: none; }
+.source-row .chip-text { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.source-hint { flex: 1; }
