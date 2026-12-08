@@ -13,7 +13,7 @@ import {
 } from 'mediabunny'
 import { Compositor, visibleClips, type Source } from './compositor'
 import { resource } from './media'
-import { makeExportCopy, proxyFor, shortOf, whenSettled, type Proxy } from './proxies'
+import { holdPreviewCopies, makeExportCopy, proxyFor, proxyProgress, proxyState, shortOf, whenSettled, type Proxy } from './proxies'
 import { hasSound, renderMix } from './audio'
 import { ASPECTS, storyDuration, type MediaItem, type Project } from './model'
 import { drawStory } from './render'
@@ -61,11 +61,13 @@ async function writeAudio(mix: AudioBuffer, src: AudioBufferSource, signal: Abor
 export type ExportSources = 'smart' | 'originals'
 
 /** What the export is doing: making copies, or rendering frames. */
-export type ExportStatus = { stage: 'preparing'; done: number; total: number; progress: number } | { stage: 'rendering'; progress: number }
+export type ExportStatus =
+  | { stage: 'finishing' | 'preparing'; done: number; total: number; progress: number }
+  | { stage: 'rendering'; progress: number }
 
 /** At most this many full-size originals are decoded at once; more than that and phones run out of decoders. */
 const MAX_ORIGINALS = 2
-const COPY_SIZES = [480, 540, 720, 1080, 1440, 2160]
+const COPY_SIZES = [360, 480, 540, 720, 1080, 1440, 2160]
 
 /**
  * Pick each clip's source for an export at W×H. Smart: a preview copy where it's at least as sharp as the panel
@@ -77,8 +79,27 @@ async function planSources(project: Project, W: number, H: number, mode: ExportS
   const made: Proxy[] = []
   if (mode === 'originals') return { sources, made }
   const clips = visibleClips(project, W, H).filter(([m]) => m.kind === 'video' && resource(m.id)?.video)
-  // Copies still being made for the preview are worth waiting for: they're usually exactly what a grid needs.
-  await Promise.all(clips.map(([m]) => whenSettled(m.id)))
+  // Preview copies already being made are worth finishing: they're usually exactly what a grid needs. Ones still
+  // waiting their turn aren't: a short export copy (just the story's length) is quicker than a minute-long preview copy.
+  const making = clips.filter(([m]) => proxyState(m.id) === 'building').map(([m]) => m.id)
+  if (making.length) {
+    const report = () => {
+      const left = making.filter((id) => proxyState(id) === 'building')
+      const sum = left.reduce((a, id) => a + (proxyProgress(id) ?? 0), 0)
+      onStatus({ stage: 'finishing', done: making.length - left.length, total: making.length, progress: (making.length - left.length + sum) / making.length })
+    }
+    report()
+    const timer = setInterval(report, 250)
+    try {
+      await Promise.race([
+        Promise.all(making.map((id) => whenSettled(id))),
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(new ExportCancelled()), { once: true })),
+      ])
+    } finally {
+      clearInterval(timer)
+    }
+  }
+  const seconds = storyDuration(project)
   const sharper: { m: MediaItem; short: number }[] = []
   for (const [m, rect] of clips) {
     // The exact source scale this panel shows the clip at (cover or fit, times zoom), as a short-side size.
@@ -106,9 +127,9 @@ async function planSources(project: Project, W: number, H: number, mode: ExportS
     await Promise.all(
       sharper.map(async ({ m, short }) => {
         const own = Math.min(m.width, m.height)
-        const size = Math.min(own, COPY_SIZES.find((c) => c >= short) ?? own)
+        const size = Math.min(own, COPY_SIZES.find((c) => c >= short * 0.9) ?? own)
         if (signal.aborted) throw new ExportCancelled()
-        const copy = await makeExportCopy(m, size, (p) => {
+        const copy = await makeExportCopy(m, size, seconds, (p) => {
           progress.set(m.id, p)
           report()
         })
@@ -155,6 +176,7 @@ export async function exportStory(
 
   const comp = new Compositor()
   let made: Proxy[] = []
+  const release = holdPreviewCopies()
   try {
     const plan = await planSources(project, W, H, sourcesMode, onStatus, signal)
     made = plan.made
@@ -174,6 +196,7 @@ export async function exportStory(
     if (output.state !== 'finalized' && output.state !== 'canceled') await output.cancel().catch(() => undefined)
     throw friendly(err)
   } finally {
+    release()
     comp.dispose()
     for (const c of made) c.input.dispose()
   }
@@ -215,6 +238,7 @@ export async function exportStill(project: Project, quality: ExportQuality, time
   const ctx = canvas.getContext('2d', { alpha: false })!
   const comp = new Compositor()
   let made: Proxy[] = []
+  const release = holdPreviewCopies()
   try {
     const plan = await planSources(project, W, H, sourcesMode, onStatus, new AbortController().signal)
     made = plan.made
@@ -223,6 +247,7 @@ export async function exportStill(project: Project, quality: ExportQuality, time
   } catch (err) {
     throw friendly(err)
   } finally {
+    release()
     comp.dispose()
     for (const c of made) c.input.dispose()
   }

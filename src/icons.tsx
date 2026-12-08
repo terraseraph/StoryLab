@@ -62,5 +62,9 @@ export const Icon = {
   folder: <I><path d="M3 6.5A1.5 1.5 0 014.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0121 8.7v9.8a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 18.5z" /></I>,
   image: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="9.5" r="1.8" /><path d="M21 16l-5.5-5.5L6 20" /></I>,
   more: <I><circle cx="5.5" cy="12" r="1.6" fill="currentColor" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /><circle cx="18.5" cy="12" r="1.6" fill="currentColor" /></I>,
+  sparkle: <I><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" /></I>,
+  hd: <I><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M7 9v6M11 9v6M7 12h4M14 9v6h1.5a3 3 0 000-6z" /></I>,
+  bolt: <I><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z" /></I>,
+  chevron: <I><path d="M6 9l6 6 6-6" /></I>,
   film: <I><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M3 15h18M8 4v5M16 4v5M8 15v5M16 15v5" /></I>,
 }

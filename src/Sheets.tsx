@@ -1,6 +1,6 @@
 import { CanvasSink } from 'mediabunny'
 import { hasSound } from './audio'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Compositor } from './compositor'
 import { canShareFiles, ExportCancelled, exportStill, exportStory, outputSize, saveFile, shareFile, type ExportQuality, type ExportSources, type ExportStatus, type StillFormat } from './export'
@@ -119,28 +119,34 @@ export function LayoutSheet({ project, onChange, onClose, onBigView }: { project
 const LENGTHS = [3, 5, 8, 10, 15, 30]
 
 /** Story length: Auto (follows the longest clip) or any length; clips shorter than it hold or loop. */
-export function LengthControl({ project, onLive, onChange, onBegin, onEnd }: {
+export function LengthControl({ project, onLive, onChange, onBegin, onEnd, part = 'all' }: {
   project: Project
   onLive: (p: Project) => void
   onChange: (p: Project) => void
   onBegin: () => void
   onEnd: () => void
+  /** 'chips': just the one-line row of lengths; 'slider': just the fine slider. */
+  part?: 'all' | 'chips' | 'slider'
 }) {
   const auto = autoDuration(project)
   const d = storyDuration(project)
+  const custom = project.duration !== null && !LENGTHS.includes(project.duration)
   return (
-    <div className="length">
-      <div className="chips">
+    <div className={`length ${part === 'chips' ? 'length-row' : ''}`}>
+      {part !== 'slider' && <div className={`chips ${part === 'chips' ? 'scroll-x' : ''}`}>
         <motion.button whileTap={{ scale: 0.92 }} className={`chip ${project.duration === null ? 'on' : ''}`} onClick={() => onChange({ ...project, duration: null })}>
-          Auto · {auto.toFixed(1)}s
+          {part === 'chips' && Icon.clock} Auto · {auto.toFixed(1)}s
         </motion.button>
+        {part === 'chips' && custom && (
+          <button className="chip on">{d.toFixed(1)}s</button>
+        )}
         {LENGTHS.map((s) => (
           <motion.button whileTap={{ scale: 0.92 }} key={s} className={`chip ${project.duration === s ? 'on' : ''}`} onClick={() => onChange({ ...project, duration: s })}>
             {s}s
           </motion.button>
         ))}
-      </div>
-      <label className="slider">
+      </div>}
+      {part !== 'chips' && <label className="slider">
         <span>Length</span>
         <input
           type="range"
@@ -154,8 +160,8 @@ export function LengthControl({ project, onLive, onChange, onBegin, onEnd }: {
           onChange={(e) => onLive({ ...project, duration: Number(e.target.value) })}
         />
         <output>{d.toFixed(1)}s</output>
-      </label>
-      {project.items.some((m) => m.kind === 'video' && m.trimEnd - m.trimStart < d - 0.05) && (
+      </label>}
+      {part === 'all' && project.items.some((m) => m.kind === 'video' && m.trimEnd - m.trimStart < d - 0.05) && (
         <p className="hint">Clips shorter than this hold their last frame, or loop if set to loop (tap a clip, then Loops).</p>
       )}
     </div>
@@ -358,11 +364,26 @@ function StillPreview({ project, time, width }: { project: Project; time: number
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`
 
-export function ExportSheet({ project, startMode, startTime, onClose, onLive, onChange, onBegin, onEnd }: {
+/** What an export is up to, for the top bar while its screen is tucked away. */
+export type ExportJob = { kind: 'running'; percent: number } | { kind: 'done' } | { kind: 'error' } | null
+
+/** A chip with an icon (export options). */
+function Opt({ on, icon, children, onClick }: { on: boolean; icon: ReactNode; children: ReactNode; onClick: () => void }) {
+  return (
+    <motion.button whileTap={{ scale: 0.92 }} className={`chip ${on ? 'on' : ''}`} onClick={onClick}>
+      {icon} {children}
+    </motion.button>
+  )
+}
+
+export function ExportSheet({ project, startMode, startTime, hidden, onJob, onClose, onLive, onChange, onBegin, onEnd }: {
   project: Project
   startMode: 'video' | 'photo'
   /** Where the preview was, so a photo starts on the frame you were looking at. */
   startTime: number
+  /** Tucked away while an export carries on in the background. */
+  hidden: boolean
+  onJob: (j: ExportJob) => void
   onClose: () => void
   onLive: (p: Project) => void
   onChange: (p: Project) => void
@@ -374,6 +395,7 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
   const [stillAt, setStillAt] = useState(startTime)
   const [quality, setQuality] = useState<ExportQuality>('1080p')
   const [sources, setSources] = useState<ExportSources>('smart')
+  const [advanced, setAdvanced] = useState(false)
   const [state, setState] = useState<ExportState>({ kind: 'idle' })
   const [note, setNote] = useState('')
   const abort = useRef<AbortController | null>(null)
@@ -382,11 +404,17 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => () => void (state.kind === 'done' && URL.revokeObjectURL(state.url)), [state])
 
+  // Tell the editor what's going on (whole percents only, so it doesn't redraw every frame).
+  const percent = state.kind === 'running' ? Math.floor(state.progress * 100) : 0
+  useEffect(() => {
+    onJob(state.kind === 'running' ? { kind: 'running', percent } : state.kind === 'done' || state.kind === 'error' ? { kind: state.kind } : null)
+  }, [state.kind, percent, onJob])
+
   const onStatus = (s: ExportStatus) =>
     setState(
-      s.stage === 'preparing'
-        ? { kind: 'running', progress: s.progress, label: `Preparing clips ${Math.min(s.total, s.done + 1)} of ${s.total}…` }
-        : { kind: 'running', progress: s.progress, label: 'Rendering on your device…' },
+      s.stage === 'rendering'
+        ? { kind: 'running', progress: s.progress, label: 'Rendering on your device…' }
+        : { kind: 'running', progress: s.progress, label: `${s.stage === 'finishing' ? 'Finishing preview copies' : 'Preparing clips'} ${Math.min(s.total, s.done + 1)} of ${s.total}…` },
     )
 
   const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
@@ -414,9 +442,21 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
   const D = storyDuration(project)
   const isPhoto = state.kind === 'done' ? state.file.type.startsWith('image/') : mode === 'photo'
   return (
-    <motion.div className="export-screen" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.4 }}>
+    <motion.div
+      className="export-screen"
+      initial={{ y: '100%' }}
+      animate={{ y: hidden ? '100%' : 0 }}
+      exit={{ y: '100%' }}
+      transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.4 }}
+      style={{ pointerEvents: hidden ? 'none' : undefined }}
+      aria-hidden={hidden}
+    >
       <div className="export-head">
-        <motion.button whileTap={{ scale: 0.85 }} className="icon-btn" onClick={() => (state.kind === 'done' ? setState({ kind: 'idle' }) : onClose())} aria-label="Back">
+        <motion.button whileTap={{ scale: 0.85 }} className="icon-btn" onClick={() => {
+            if (state.kind === 'done') return setState({ kind: 'idle' })
+            if (state.kind === 'error') setState({ kind: 'idle' })
+            onClose()
+          }} aria-label="Back">
           {Icon.back}
         </motion.button>
         <span>Export</span>
@@ -471,88 +511,109 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
           </div>
         </>
       ) : (
-        <div className="export-body">
-          <div className="chips center">
-            <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${mode === 'video' ? 'on' : ''}`} disabled={running} onClick={() => setMode('video')}>
-              {mode === 'video' && <motion.span layoutId="export-mode" className="chip-pill" transition={SPRING} />}
-              <span className="chip-text">{Icon.film} Video</span>
-            </motion.button>
-            <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${mode === 'photo' ? 'on' : ''}`} disabled={running} onClick={() => setMode('photo')}>
-              {mode === 'photo' && <motion.span layoutId="export-mode" className="chip-pill" transition={SPRING} />}
-              <span className="chip-text">{Icon.camera} Photo</span>
-            </motion.button>
-          </div>
-          <div className="export-preview">{mode === 'photo' ? <StillPreview project={project} time={stillAt} width={150} /> : <StoryThumb project={project} width={150} layers />}</div>
-          <p className="sub">Quality</p>
-          <div className="chips">
-            {(['1080p', '720p'] as ExportQuality[]).map((q) => (
-              <motion.button whileTap={{ scale: 0.92 }} key={q} className={`chip ${quality === q ? 'on' : ''}`} disabled={running} onClick={() => setQuality(q)}>
-                {q}
+        <>
+          <div className="export-body">
+            <div className="chips center">
+              <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${mode === 'video' ? 'on' : ''}`} disabled={running} onClick={() => setMode('video')}>
+                {mode === 'video' && <motion.span layoutId="export-mode" className="chip-pill" transition={SPRING} />}
+                <span className="chip-text">{Icon.film} Video</span>
               </motion.button>
-            ))}
-          </div>
-          {mode === 'video' ? (
-            <>
-              <p className="sub">Length</p>
+              <motion.button whileTap={{ scale: 0.92 }} className={`chip seg ${mode === 'photo' ? 'on' : ''}`} disabled={running} onClick={() => setMode('photo')}>
+                {mode === 'photo' && <motion.span layoutId="export-mode" className="chip-pill" transition={SPRING} />}
+                <span className="chip-text">{Icon.camera} Photo</span>
+              </motion.button>
+            </div>
+            <div className="export-preview">{mode === 'photo' ? <StillPreview project={project} time={stillAt} width={130} /> : <StoryThumb project={project} width={130} layers />}</div>
+            {mode === 'video' ? (
               <fieldset disabled={running} className="plain">
-                <LengthControl project={project} onLive={onLive} onChange={onChange} onBegin={onBegin} onEnd={onEnd} />
+                <LengthControl project={project} onLive={onLive} onChange={onChange} onBegin={onBegin} onEnd={onEnd} part="chips" />
               </fieldset>
-            </>
-          ) : (
-            <>
-              <p className="sub">Format</p>
-              <div className="chips">
-                {(['jpeg', 'png'] as StillFormat[]).map((f) => (
-                  <motion.button whileTap={{ scale: 0.92 }} key={f} className={`chip ${format === f ? 'on' : ''}`} onClick={() => setFormat(f)}>
-                    {f === 'jpeg' ? 'JPEG' : 'PNG'}
-                  </motion.button>
-                ))}
-              </div>
-              <p className="sub">Moment</p>
+            ) : (
               <label className="slider">
                 <span>Frame</span>
                 <input type="range" min={0} max={Math.max(0.01, D - 0.01)} step={0.01} value={Math.min(stillAt, D)} aria-label="Moment to save" onChange={(e) => setStillAt(Number(e.target.value))} />
                 <output>{clock(Math.min(stillAt, D))}</output>
               </label>
-            </>
-          )}
-          <p className="sub">Sources</p>
-          <div className="chips">
-            {(['smart', 'originals'] as ExportSources[]).map((s) => (
-              <motion.button whileTap={{ scale: 0.92 }} key={s} className={`chip ${sources === s ? 'on' : ''}`} disabled={running} onClick={() => setSources(s)}>
-                {s === 'smart' ? 'Smart' : 'Originals'}
-              </motion.button>
-            ))}
+            )}
+            <motion.button whileTap={{ scale: 0.97 }} className="advanced-toggle" onClick={() => setAdvanced((a) => !a)} aria-expanded={advanced}>
+              {Icon.adjust}
+              <span>Advanced</span>
+              <small>
+                {quality} · {mode === 'photo' ? (format === 'png' ? 'PNG' : 'JPEG') : sources === 'smart' ? 'Smart' : 'Originals'}
+              </small>
+              <motion.span animate={{ rotate: advanced ? 180 : 0 }} transition={SPRING} className="adv-chev">
+                {Icon.chevron}
+              </motion.span>
+            </motion.button>
+            <AnimatePresence initial={false}>
+              {advanced && (
+                <motion.div className="advanced" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.3 }}>
+                  <fieldset disabled={running} className="plain">
+                    <p className="sub">Quality</p>
+                    <div className="chips">
+                      <Opt on={quality === '1080p'} icon={Icon.hd} onClick={() => setQuality('1080p')}>1080p</Opt>
+                      <Opt on={quality === '720p'} icon={Icon.bolt} onClick={() => setQuality('720p')}>720p · lighter</Opt>
+                    </div>
+                    {mode === 'video' ? (
+                      <>
+                        <p className="sub">Exact length</p>
+                        <LengthControl project={project} onLive={onLive} onChange={onChange} onBegin={onBegin} onEnd={onEnd} part="slider" />
+                      </>
+                    ) : (
+                      <>
+                        <p className="sub">Format</p>
+                        <div className="chips">
+                          <Opt on={format === 'jpeg'} icon={Icon.image} onClick={() => setFormat('jpeg')}>JPEG</Opt>
+                          <Opt on={format === 'png'} icon={Icon.layers} onClick={() => setFormat('png')}>PNG</Opt>
+                        </div>
+                      </>
+                    )}
+                    <p className="sub">Sources</p>
+                    <div className="chips">
+                      <Opt on={sources === 'smart'} icon={Icon.sparkle} onClick={() => setSources('smart')}>Smart</Opt>
+                      <Opt on={sources === 'originals'} icon={Icon.film} onClick={() => setSources('originals')}>Originals</Opt>
+                    </div>
+                    <p className="hint">
+                      {sources === 'smart'
+                        ? "Reuses the preview copies where they're sharp enough for their panel, and makes sharper copies where they aren't. Reliable with many videos."
+                        : 'Reads every video at full size. Sharpest, but phones can run out of decoders with more than a few videos.'}
+                    </p>
+                  </fieldset>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-          <p className="hint">
-            {sources === 'smart'
-              ? 'Reuses the preview copies where they\'re sharp enough for their panel, and makes sharper copies where they aren\'t. Reliable with many videos.'
-              : 'Reads every video at full size. Sharpest, but phones can run out of decoders with more than a few videos.'}
-          </p>
-          <p className="hint center">
-            {w}×{h} · {mode === 'photo' ? (format === 'png' ? 'PNG' : 'JPEG') : `30 fps · ${D.toFixed(1)}s · MP4${hasSound(project) ? ' with sound' : ', silent'}`}
-          </p>
-          {running ? (
-            <>
-              <div className="progress">
-                <motion.div animate={{ width: `${state.progress * 100}%` }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.2 }} />
-              </div>
-              <p className="hint center">
-                {state.label} {Math.round(state.progress * 100)}%
-              </p>
-              <motion.button whileTap={{ scale: 0.95 }} className="big-btn" onClick={() => abort.current?.abort()}>
-                Cancel
-              </motion.button>
-            </>
-          ) : (
-            <>
-              {state.kind === 'error' && <p className="error">{state.message}</p>}
-              <motion.button whileTap={{ scale: 0.95 }} className="big-btn primary" onClick={run}>
-                {mode === 'photo' ? Icon.camera : Icon.film} {mode === 'photo' ? 'Make photo' : 'Make video'}
-              </motion.button>
-            </>
-          )}
-        </div>
+          <div className="export-foot">
+            <p className="hint center">
+              {w}×{h} · {mode === 'photo' ? (format === 'png' ? 'PNG' : 'JPEG') : `30 fps · ${D.toFixed(1)}s · MP4${hasSound(project) ? ' with sound' : ', silent'}`}
+            </p>
+            {running ? (
+              <>
+                <div className="progress">
+                  <motion.div animate={{ width: `${state.progress * 100}%` }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.2 }} />
+                </div>
+                <p className="hint center">
+                  {state.label} {Math.round(state.progress * 100)}%
+                </p>
+                <div className="export-run-btns">
+                  <motion.button whileTap={{ scale: 0.95 }} className="big-btn" onClick={() => abort.current?.abort()}>
+                    {Icon.close} Cancel
+                  </motion.button>
+                  <motion.button whileTap={{ scale: 0.95 }} className="big-btn" onClick={onClose}>
+                    {Icon.back} Keep editing
+                  </motion.button>
+                </div>
+              </>
+            ) : (
+              <>
+                {state.kind === 'error' && <p className="error">{state.message}</p>}
+                <motion.button whileTap={{ scale: 0.95 }} className="big-btn primary" onClick={run}>
+                  {mode === 'photo' ? Icon.camera : Icon.film} {mode === 'photo' ? 'Make photo' : 'Make video'}
+                </motion.button>
+              </>
+            )}
+          </div>
+        </>
       )}
     </motion.div>
   )

@@ -639,3 +639,24 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .more-row { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 14px; background: var(--panel-2); margin-top: 4px; }
 .more-row span { flex: 1; display: flex; flex-direction: column; }
 .more-row small { color: var(--faint); font-size: 12px; }
+
+/* ---------- v0.9: export screen, one screen tall ---------- */
+.export-screen .chip svg { width: 16px; height: 16px; vertical-align: -3px; }
+.export-body { flex: 1; min-height: 0; }
+.export-preview { padding: 2px 0; }
+.length-row .chips { flex-wrap: nowrap; }
+.length-row .chip { flex: none; }
+.advanced-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; margin-top: 6px; border-radius: 14px; background: var(--panel); color: inherit; text-align: left; }
+.advanced-toggle svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.advanced-toggle > span:nth-child(2) { font-weight: 650; }
+.advanced-toggle small { flex: 1; text-align: right; color: var(--muted); font-size: 12.5px; }
+.advanced-toggle .adv-chev { display: grid; place-items: center; }
+.advanced-toggle .adv-chev svg { color: var(--muted); }
+.advanced { overflow: hidden; flex: none; }
+.export-foot { flex: none; display: flex; flex-direction: column; gap: 8px; max-width: 420px; width: 100%; margin: 0 auto; padding-top: 8px; }
+.export-foot .hint.center { margin: 0; }
+.export-foot .big-btn { margin: 0; }
+.export-run-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pill-btn.job { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.pill-btn.job.err { background: #ff6b6b; }
+.pill-btn.job svg { width: 16px; height: 16px; }

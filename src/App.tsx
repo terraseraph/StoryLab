@@ -34,7 +34,7 @@ import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, SpeedSheet, StyleSheet
 import { ModeToggle, PlayControl, Timeline } from './Playback'
 import { Player } from './player'
 import { panelFractions } from './render'
-import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
+import { ExportSheet, type ExportJob, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimSheet } from './Sheets'
 import { filterParams, styleParams } from './specs'
 import { Stage, type Selection } from './Stage'
 import { InstallCard } from './InstallCard'
@@ -84,6 +84,8 @@ export function App() {
   const [editingText, setEditingText] = useState<string | null>(null)
   const [editingSticker, setEditingSticker] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+  // An export keeps going when its screen is closed; the Export button shows how far along it is.
+  const [job, setJob] = useState<ExportJob>(null)
   const [clean, setClean] = useState(false)
   const [timeline, setTimeline] = useState(false)
   const settings = useSyncExternalStore(subscribeSettings, getSettings)
@@ -222,11 +224,12 @@ export function App() {
   }
 
   // The export decodes every clip at full size: the preview lets go of its decoders meanwhile.
+  const holdDecoders = exporting || job?.kind === 'running'
   useEffect(() => {
-    if (!exporting) return
+    if (!holdDecoders) return
     player.suspend()
     return () => player.resume()
-  }, [exporting, player])
+  }, [holdDecoders, player])
 
   // ---- photo / video ----
   const mode = outputMode(project)
@@ -754,7 +757,7 @@ export function App() {
                 {Icon.redo}
               </IconBtn>
               <motion.button
-                className="pill-btn"
+                className={`pill-btn ${job ? 'job' : ''} ${job?.kind === 'error' ? 'err' : ''}`}
                 whileTap={{ scale: 0.92 }}
                 whileHover={{ scale: 1.04 }}
                 onClick={() => {
@@ -764,7 +767,7 @@ export function App() {
                   setExporting(true)
                 }}
               >
-                Export
+                {job?.kind === 'running' ? `${job.percent}%` : job?.kind === 'done' ? <>{Icon.check} Ready</> : job?.kind === 'error' ? 'Failed' : 'Export'}
               </motion.button>
             </motion.header>
           )}
@@ -834,8 +837,8 @@ export function App() {
           />
         )}
         <AnimatePresence>
-          {exporting && (
-            <ExportSheet key="export" project={project} startMode={mode} startTime={mode === 'photo' ? project.photoAt : player.time} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
+          {(exporting || job) && (
+            <ExportSheet key="export" project={project} startMode={mode} startTime={mode === 'photo' ? project.photoAt : player.time} hidden={!exporting} onJob={setJob} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
           )}
         </AnimatePresence>
         {settings.stats && !clean && <StatsOverlay player={player} />}

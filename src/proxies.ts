@@ -33,12 +33,23 @@ const emit = () => {
   listeners.forEach((l) => l())
 }
 /** Waiting their turn, in order; `running` are being made now (up to the "copies at once" setting). */
-const waiting: (() => Promise<void>)[] = []
+const waiting: { run: () => Promise<void>; forExport?: boolean }[] = []
 let running = 0
+/** While an export runs, preview copies wait (they'd compete with it for decoders); export copies still run. */
+let held = 0
+export function holdPreviewCopies() {
+  held++
+  return () => {
+    held--
+    pump()
+  }
+}
 function pump() {
   const max = getSettings().parallel
-  while (running < max && waiting.length) {
-    const job = waiting.shift()!
+  while (running < max) {
+    const i = held ? waiting.findIndex((w) => w.forExport) : 0
+    if (i < 0 || !waiting.length) return
+    const job = waiting.splice(i, 1)[0].run
     running++
     job().finally(() => {
       running--
@@ -100,7 +111,7 @@ export function ensureProxy(m: MediaItem) {
   const end = Math.min(m.duration, m.trimStart + SPAN * (m.speed || 1))
   states.set(m.id, { status: 'queued' })
   emit()
-  waiting.push(() => build(m, start, end).catch(() => undefined))
+  waiting.push({ run: () => build(m, start, end).catch(() => undefined) })
   pump()
 }
 
@@ -167,10 +178,11 @@ async function build(m: MediaItem, start: number, end: number) {
   }
 }
 
-/** Run a job through the same pool as the preview copies (so the phone isn't asked for too much at once). */
+/** Run a job through the same pool as the preview copies (so the phone isn't asked for too much at once), ahead of
+ * preview copies still waiting their turn. */
 function pooled<T>(job: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    waiting.push(() => job().then(resolve, reject))
+    waiting.unshift({ run: () => job().then(resolve, reject), forExport: true })
     pump()
   })
 }
@@ -190,10 +202,11 @@ export function whenSettled(id: string): Promise<void> {
   })
 }
 
-/** A copy made just for an export, at the size a panel needs; dispose its input when done. */
-export function makeExportCopy(m: MediaItem, short: number, onProgress: (p: number) => void): Promise<Proxy> {
+/** A copy made just for an export, at the size a panel needs, covering only the `seconds` of story it plays in;
+ * dispose its input when done. */
+export function makeExportCopy(m: MediaItem, short: number, seconds: number, onProgress: (p: number) => void): Promise<Proxy> {
   const start = m.trimStart
-  const end = Math.min(m.duration, m.trimStart + SPAN * (m.speed || 1))
+  const end = Math.max(start + 0.5, Math.min(m.trimEnd, m.duration, start + (seconds + 0.5) * (m.speed || 1)))
   return pooled(() => makeCopy(m, start, end, short, onProgress))
 }
 
