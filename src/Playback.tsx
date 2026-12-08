@@ -4,6 +4,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useSyncExternalStore, type PointerEvent } from 'react'
 import { soundingAt } from './audio'
+import { onProxies, pendingCount } from './proxies'
 import { Icon } from './icons'
 import { mediaBox, slotRects } from './render'
 import { ASPECTS, type Project } from './model'
@@ -201,5 +202,20 @@ export function SoundBadges({ project, player, k, onToggle }: { project: Project
         )
       })}
     </>
+  )
+}
+
+/** "Preparing preview" while proxies are made (panels may show their first frame meanwhile). */
+export function PreparingNote() {
+  const n = useSyncExternalStore(onProxies, pendingCount)
+  return (
+    <AnimatePresence>
+      {n > 0 && (
+        <motion.div className="preparing" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={SPRING} role="status">
+          <span className="prep-spin" aria-hidden />
+          Preparing preview{n > 1 ? ` · ${n}` : ''}
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

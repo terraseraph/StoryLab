@@ -213,9 +213,11 @@ export class VideoStream {
   private chain: Promise<unknown> = Promise.resolve()
 
   constructor(
-    track: InputVideoTrack,
+    readonly track: InputVideoTrack,
     private item: MediaItem,
     readonly width: number,
+    /** Subtract from the clip's time to get the track's (proxies may start their clock at their trim). */
+    private shift = 0,
   ) {
     this.sink = new CanvasSink(track, { width, poolSize: 4 })
   }
@@ -241,7 +243,7 @@ export class VideoStream {
 
   private async step(t: number): Promise<Frame | null> {
     if (this.disposed) return null
-    const lt = this.localTime(t)
+    const lt = this.localTime(t) - this.shift
     if (!this.it || lt < this.last - 1e-4 || lt > this.last + 1.5) await this.restart(lt)
     this.last = lt
     // dispose() can land between awaits: stop stepping a stream that's been closed.

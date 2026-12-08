@@ -1,0 +1,114 @@
+// Preview proxies. Phone video is usually 1080p–4K; even shown small, decoding it means unpacking every full-size
+// frame, and a few of those at once is more than a phone's decoders can take. So after import, each video gets a
+// small, light copy (about 360 px on its short side, low bitrate, a keyframe every second) made in the background,
+// one at a time. Previews play the copies; the export always reads the originals.
+import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, type InputVideoTrack } from 'mediabunny'
+import { resource } from './media'
+import type { MediaItem } from './model'
+
+const SHORT_SIDE = 360
+/** A proxy covers up to this much of the clip (at its speed): stories are at most a minute. */
+const SPAN = 62
+
+export interface Proxy {
+  input: Input
+  video: InputVideoTrack
+  /** The proxy's frame width (it decodes no bigger than this). */
+  width: number
+  /** The part of the original it covers, in the original's time. */
+  start: number
+  end: number
+  /** Original time minus proxy time (the conversion may restart the clock at its trim). */
+  shift: number
+}
+
+type State = { status: 'queued' | 'building' } | { status: 'ready'; proxy: Proxy } | { status: 'failed' }
+const states = new Map<string, State>()
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+let queue: Promise<unknown> = Promise.resolve()
+
+export const onProxies = (l: () => void) => {
+  listeners.add(l)
+  return () => void listeners.delete(l)
+}
+
+/** The ready proxy for a clip, if it covers the part of the clip in use. */
+export function proxyFor(m: MediaItem): Proxy | null {
+  const s = states.get(m.id)
+  if (s?.status !== 'ready') return null
+  const { start, end } = s.proxy
+  const used = Math.min(m.trimEnd, m.trimStart + SPAN * (m.speed || 1))
+  return m.trimStart >= start - 0.05 && used <= end + 0.05 ? s.proxy : null
+}
+
+/** How many clips are still being prepared (for the "Preparing preview" note). */
+export function pendingCount(): number {
+  let n = 0
+  for (const s of states.values()) if (s.status === 'queued' || s.status === 'building') n++
+  return n
+}
+
+export const proxyState = (id: string) => states.get(id)?.status
+
+/** Ask for a proxy covering the clip's trim (debounced by the caller's renders: repeated asks are free). */
+export function ensureProxy(m: MediaItem) {
+  if (m.kind !== 'video' || !resource(m.id)?.video) return
+  // Small clips don't need one.
+  if (Math.min(m.width, m.height) <= SHORT_SIDE * 1.4) return
+  const s = states.get(m.id)
+  if (s && s.status !== 'failed' && (s.status !== 'ready' || proxyFor(m))) return
+  if (s?.status === 'failed') return
+  const start = m.trimStart
+  const end = Math.min(m.duration, m.trimStart + SPAN * (m.speed || 1))
+  states.set(m.id, { status: 'queued' })
+  emit()
+  queue = queue.then(() => build(m, start, end)).catch(() => undefined)
+}
+
+async function build(m: MediaItem, start: number, end: number) {
+  const res = resource(m.id)
+  if (!res) {
+    states.delete(m.id)
+    return
+  }
+  states.set(m.id, { status: 'building' })
+  emit()
+  // Its own input on the original file, so the conversion never competes with the preview's reads.
+  const input = new Input({ source: new BlobSource(res.blob), formats: ALL_FORMATS })
+  try {
+    const target = new BufferTarget()
+    const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+    const landscape = m.width >= m.height
+    const conv = await Conversion.init({
+      input,
+      output,
+      trim: { start, end },
+      video: { ...(landscape ? { height: SHORT_SIDE } : { width: SHORT_SIDE }), codec: 'avc', bitrate: 700_000, keyFrameInterval: 1, frameRate: 30 },
+      audio: { discard: true },
+    })
+    if (!conv.isValid) throw new Error('proxy conversion not possible')
+    await conv.execute()
+    const pin = new Input({ source: new BlobSource(new Blob([target.buffer!], { type: 'video/mp4' })), formats: ALL_FORMATS })
+    const video = await pin.getPrimaryVideoTrack()
+    if (!video || !(await video.canDecode())) throw new Error('proxy unreadable')
+    const old = states.get(m.id)
+    if (old?.status === 'ready') old.proxy.input.dispose()
+    // Line the proxy's clock up with the original: its first frame is the original's first frame at or after `start`.
+    const first = await video.getFirstTimestamp()
+    const shift = first < start - 0.5 ? start - first : 0
+    states.set(m.id, { status: 'ready', proxy: { input: pin, video, width: video.displayWidth, start, end, shift } })
+  } catch (err) {
+    console.warn('preview proxy failed; the preview uses the original', err)
+    states.set(m.id, { status: 'failed' })
+  } finally {
+    input.dispose()
+    emit()
+  }
+}
+
+export function dropProxy(id: string) {
+  const s = states.get(id)
+  if (s?.status === 'ready') s.proxy.input.dispose()
+  states.delete(id)
+}

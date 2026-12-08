@@ -48,7 +48,7 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Animation** | Text and stickers can Pop, Fade, Slide up or Typewriter in (replayed each time the story starts), or keep Wiggling, Pulsing or Bouncing. Rendered into the export. |
 | **Stickers** | Emoji, original icons (heart, star, sparkle, burst, bolt, flame, crown, pin, music, sun, moon, arrow…), tags (location, mention, hashtag, song, time) and comic bubbles (speech, thought, shout) with your words. |
 | **Style** | Frame presets previewed on your story (Clean, Comic, Gallery, Soft, Sticker), colour or gradient background, spacing, corners, panel border width and colour. |
-| **Length** | Auto (the longest clip) or any length from 1 to 60 s: tap the time next to the scrubber, or set it on the export screen. Shorter clips hold their last frame or loop. |
+| **Length** | Auto (the longest clip, up to a minute) or any length from 1 to 60 s: tap the time next to the scrubber, or set it on the export screen. Shorter clips hold their last frame or loop. |
 | **Sound mix** | Mix any clips' sound, each with its own switch and volume, plus a music track (start point, volume, fades, loops under longer stories) and a recorded voiceover with automatic ducking. Level meters show what's playing; every clip with sound has a badge on the story that dances while it's heard (tap it to mute). Videos loop with their sound by default. |
 | **Speed** | Per clip, 0.25× to 3×; picture and sound together. |
 | **Playback** | Autoplays when you open the editor. Play and the time live in the top bar; tap the time to drop down a timeline with a big scrubber and the story length. A thin Stories-style line along the top of the story shows progress and can be dragged. |
@@ -69,6 +69,12 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
   In a 3×3 grid on a 1080-wide story, each clip decodes at about 360 px wide, so nine 4K clips cost roughly the same as one.
   The preview goes further and decodes at the on-screen size. Decoders are re-chosen only when a tile needs at
   least 2× more or less detail, so pinching doesn't thrash them.
+- **Preview proxies.** After import, each big video gets a small copy (about 360 px on its short side, low bitrate,
+  a keyframe a second, the first minute of its trim) made in the background, one at a time (`src/proxies.ts`).
+  Previews play the copies; with three or more videos a panel shows its first frame until its copy is ready
+  ("Preparing preview"). The export always reads the originals.
+- **Sound windows.** Only the part of a clip's sound the story can reach is decoded, so long clips stay cheap.
+  While exporting, the preview releases its decoders so the export can use them all.
 - **A decode budget for previews.** All the clips on screen share a pixel budget per frame (about 1.2 MP in the
   editor, 0.35 MP in Choose a layout and the photo preview), so the more videos, the smaller each one decodes. The
   preview canvas renders at most 2x, and Choose a layout only plays its middle card once a swipe settles. The export

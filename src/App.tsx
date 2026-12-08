@@ -217,6 +217,13 @@ export function App() {
     setScreen('home')
   }
 
+  // The export decodes every clip at full size: the preview lets go of its decoders meanwhile.
+  useEffect(() => {
+    if (!exporting) return
+    player.suspend()
+    return () => player.resume()
+  }, [exporting, player])
+
   // ---- photo / video ----
   const mode = outputMode(project)
   const moving = hasMotion(project)

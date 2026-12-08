@@ -7,26 +7,30 @@ import { clipLength, newId, storyDuration, type AudioClip, type MediaItem, type 
 const SR = 48000
 const buffers = new Map<string, Promise<AudioBuffer | null>>()
 
-/** A clip's whole sound track as one buffer, indexed by media time (first 10 minutes). */
-function clipBuffer(id: string): Promise<AudioBuffer | null> {
+/** The part of a clip's sound the story uses, from `start` to `end` (media time). Long clips stay cheap. */
+function clipBuffer(id: string, start: number, end: number): Promise<AudioBuffer | null> {
   const track = resource(id)?.audio
   if (!track) return Promise.resolve(null)
   return (async () => {
-    const parts: { buffer: AudioBuffer; timestamp: number }[] = []
-    for await (const b of new AudioBufferSink(track).buffers(0, 600)) parts.push({ buffer: b.buffer, timestamp: b.timestamp })
-    if (!parts.length) return null
-    const first = parts[0].buffer
-    const end = Math.max(...parts.map((p) => p.timestamp + p.buffer.duration))
-    const out = new AudioBuffer({ length: Math.ceil(end * first.sampleRate), numberOfChannels: first.numberOfChannels, sampleRate: first.sampleRate })
-    for (const { buffer, timestamp } of parts) {
-      const at = Math.max(0, Math.round(timestamp * first.sampleRate))
+    let out: AudioBuffer | null = null
+    for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(start, end)) {
+      out ??= new AudioBuffer({ length: Math.max(1, Math.ceil((end - start) * buffer.sampleRate)), numberOfChannels: buffer.numberOfChannels, sampleRate: buffer.sampleRate })
+      const at = Math.round((timestamp - start) * out.sampleRate)
+      const skip = Math.max(0, -at)
       for (let c = 0; c < out.numberOfChannels; c++) {
-        const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1))
-        out.copyToChannel(data.subarray(0, Math.max(0, Math.min(data.length, out.length - at))), c, at)
+        const data = buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)).subarray(skip)
+        const room = out.length - Math.max(0, at)
+        if (room > 0) out.copyToChannel(data.subarray(0, Math.min(data.length, room)), c, Math.max(0, at))
       }
     }
     return out
   })()
+}
+
+/** The window of a clip's sound a story of length D needs: its trim, cut at what D can reach at its speed. */
+function clipWindow(m: MediaItem, D: number): [number, number] {
+  const sp = m.speed || 1
+  return [m.trimStart, Math.min(m.trimEnd, m.trimStart + D * sp + 0.2)]
 }
 
 /** Decode a music or voice file (MP3, M4A/AAC, WAV, OGG, WebM/Opus, or a video's sound). */
@@ -35,22 +39,25 @@ async function fileBuffer(blob: Blob): Promise<AudioBuffer> {
   return ctx.decodeAudioData(await blob.arrayBuffer())
 }
 
-export function audioBuffer(id: string, kind: 'clip' | 'file'): Promise<AudioBuffer | null> {
-  let b = buffers.get(id)
+export function audioBuffer(id: string, kind: 'clip' | 'file', range?: [number, number]): Promise<AudioBuffer | null> {
+  const key = range ? `${id}@${range[0].toFixed(2)}-${range[1].toFixed(2)}` : id
+  let b = buffers.get(key)
   if (!b) {
+    // One decoded window per clip: a new trim replaces the old one.
+    if (range) for (const k of buffers.keys()) if (k.startsWith(`${id}@`)) buffers.delete(k)
     const blob = resource(id)?.blob
-    b = kind === 'clip' ? clipBuffer(id) : blob ? fileBuffer(blob) : Promise.resolve(null)
+    b = kind === 'clip' ? clipBuffer(id, ...(range ?? [0, 60])) : blob ? fileBuffer(blob) : Promise.resolve(null)
     b = b.catch((err) => {
       console.warn('audio decode failed', err)
       return null
     })
-    buffers.set(id, b)
+    buffers.set(key, b)
   }
   return b
 }
 
 export function forgetAudio(id: string) {
-  buffers.delete(id)
+  for (const k of buffers.keys()) if (k === id || k.startsWith(`${id}@`)) buffers.delete(k)
 }
 
 /** Import a music file or a voice recording: registers the blob and checks it decodes. */
@@ -63,7 +70,8 @@ export async function importAudio(blob: Blob, name: string, register: (id: strin
 }
 
 export interface MixBuffers {
-  clips: Map<string, AudioBuffer>
+  /** Each clip's decoded window and where it starts in the clip. */
+  clips: Map<string, { buf: AudioBuffer; start: number }>
   music: AudioBuffer | null
   voice: AudioBuffer | null
 }
@@ -76,13 +84,15 @@ export function soundClips(p: Project): MediaItem[] {
 
 export async function loadMix(p: Project): Promise<MixBuffers> {
   const list = soundClips(p)
+  const D = storyDuration(p)
+  const windows = list.map((m) => clipWindow(m, D))
   const [clipBufs, music, voice] = await Promise.all([
-    Promise.all(list.map((m) => audioBuffer(m.id, 'clip'))),
+    Promise.all(list.map((m, i) => audioBuffer(m.id, 'clip', windows[i]))),
     p.music ? audioBuffer(p.music.id, 'file') : null,
     p.voice ? audioBuffer(p.voice.id, 'file') : null,
   ])
-  const clips = new Map<string, AudioBuffer>()
-  list.forEach((m, i) => clipBufs[i] && clips.set(m.id, clipBufs[i]!))
+  const clips = new Map<string, { buf: AudioBuffer; start: number }>()
+  list.forEach((m, i) => clipBufs[i] && clips.set(m.id, { buf: clipBufs[i]!, start: windows[i][0] }))
   return { clips, music, voice }
 }
 
@@ -131,21 +141,24 @@ export function scheduleMix(ctx: BaseAudioContext, p: Project, b: MixBuffers, wh
 
   // Every clip that's on, each at its own volume and speed (speed changes pitch, like a tape).
   for (const m of soundClips(p)) {
-    const buf = b.clips.get(m.id)
-    if (!buf) continue
-    const len = Math.max(0.05, m.trimEnd - m.trimStart)
+    const got = b.clips.get(m.id)
+    if (!got) continue
+    const { buf, start } = got
+    // The buffer holds [start, start + buf.duration] of the clip; offsets are relative to that.
+    const len = Math.max(0.05, Math.min(m.trimEnd - m.trimStart, buf.duration - (m.trimStart - start)))
     const sp = m.speed || 1
     const at = from * sp
     if (m.end !== 'loop' && at >= len) continue
+    const base = m.trimStart - start
     play(buf, (t) => m.volume * duck(t), duckPts, (s) => {
       s.playbackRate.value = sp
       if (m.end === 'loop') {
         s.loop = true
-        s.loopStart = m.trimStart
-        s.loopEnd = m.trimEnd
-        return [m.trimStart + (at % len)]
+        s.loopStart = base
+        s.loopEnd = base + len
+        return [base + (at % len)]
       }
-      return [m.trimStart + at, len - at]
+      return [base + at, len - at]
     })
   }
 

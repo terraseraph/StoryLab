@@ -1,6 +1,7 @@
 // Live preview: draws the story into the on-screen canvas with the same renderer the export uses.
 import { loadMix, mixKey, scheduleMix, type MixBuffers } from './audio'
 import { Compositor } from './compositor'
+import { onProxies } from './proxies'
 import { ASPECTS, storyDuration, type Project } from './model'
 import { drawStory } from './render'
 
@@ -11,8 +12,27 @@ export class Player {
   private ctx: CanvasRenderingContext2D | null = null
   private comp = new Compositor()
 
+  private suspended = false
+
   /** `budget`: decoded pixels per frame across all clips (see Compositor.sync). */
-  constructor(private budget = 1_200_000) {}
+  constructor(private budget = 1_200_000) {
+    // A preview proxy finished: switch to it.
+    onProxies(() => {
+      if (this.project && !this.suspended) this.setProject(this.project)
+    })
+  }
+
+  /** Release every decoder (while the export needs them all); resume() picks up where it was. */
+  suspend() {
+    this.suspended = true
+    this.pause()
+    this.comp.dispose()
+  }
+
+  resume() {
+    this.suspended = false
+    if (this.project) this.setProject(this.project)
+  }
   private project: Project | null = null
   private raf = 0
   private busy = false
@@ -51,7 +71,7 @@ export class Player {
   setProject(p: Project) {
     this.project = p
     const c = this.canvas
-    if (c) {
+    if (c && !this.suspended) {
       const [W, H] = ASPECTS[p.aspect]
       this.comp.sync(p, W, H, c.width / W, this.budget)
     }
@@ -155,7 +175,7 @@ export class Player {
   private tick = () => {
     this.raf = requestAnimationFrame(this.tick)
     const p = this.project
-    if (!p || !this.ctx || !this.canvas) return
+    if (!p || !this.ctx || !this.canvas || this.suspended) return
     if (this.playing) {
       this.time = Math.max(0, (performance.now() - this.startedAt) / 1000)
       if (this.time >= this.duration) {

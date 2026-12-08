@@ -1,5 +1,6 @@
 import { isIdentity, LookRenderer } from './looks'
 import { animFrame, decodeWidth, resource, VideoStream } from './media'
+import { ensureProxy, proxyFor, proxyState } from './proxies'
 import { floatingIds, NO_LOOK, type Look, type MediaItem, type Project } from './model'
 import { mediaBox, slotRects, type Frame } from './render'
 
@@ -14,6 +15,8 @@ export class Compositor {
   private streams = new Map<string, VideoStream>()
   private looks: LookRenderer | null = null
   private graded = new Map<string, { canvas: HTMLCanvasElement; key: string }>()
+  /** Clips shown as their first frame while their preview proxy is made. */
+  private stills = new Set<string>()
 
   /**
    * `scale` is output pixels → decode pixels (preview passes its on-screen scale, export passes 1).
@@ -43,19 +46,39 @@ export class Compositor {
       return sum + w * ((w * m.height) / m.width)
     }, 0)
     const fit = pixels > budget ? Math.sqrt(budget / pixels) : 1
+    const preview = budget !== Infinity
+    // With several videos, a big original isn't decoded for the preview at all until its proxy is ready: the panel
+    // shows its first frame meanwhile. One or two decode fine and swap to the proxy when it lands.
+    const crowded = videos.length >= 3
+    this.stills.clear()
     const want = (m: MediaItem, rect: number[]) => {
       const res = resource(m.id)
       if (m.kind !== 'video' || !res?.video) return
+      let track = res.video
+      let w = decodeWidth(m, rect, scale * fit)
+      let shift = 0
+      if (preview) {
+        ensureProxy(m)
+        const proxy = proxyFor(m)
+        if (proxy) {
+          track = proxy.video
+          w = Math.min(w, proxy.width)
+          shift = proxy.shift
+        } else if (crowded && proxyState(m.id) && proxyState(m.id) !== 'failed') {
+          this.stills.add(m.id)
+          return
+        }
+      }
       keep.add(m.id)
-      const w = decodeWidth(m, rect, scale * fit)
       const have = this.streams.get(m.id)
-      // Keep a decoder that is big enough and not wastefully big, so pinching doesn't churn decoders.
-      if (have && have.width >= w && have.width <= w * 2) {
+      // Keep a decoder that reads the same track and is big enough but not wastefully big, so pinching doesn't
+      // churn decoders.
+      if (have && have.track === track && have.width >= w && have.width <= w * 2) {
         have.setItem(m)
         return
       }
       have?.dispose()
-      this.streams.set(m.id, new VideoStream(res.video, m, w))
+      this.streams.set(m.id, new VideoStream(track, m, w, shift))
     }
     for (const [m, r] of clips) want(m, r)
     for (const [id, s] of this.streams) {
@@ -96,7 +119,7 @@ export class Compositor {
           return
         }
         const res = resource(id)
-        const bmp = res?.anim ? animFrame(res.anim, t) : res?.bitmap
+        const bmp = res?.anim ? animFrame(res.anim, t) : this.stills.has(id) ? res?.thumb : res?.bitmap
         if (bmp) raw.set(id, { source: bmp, width: bmp.width, height: bmp.height })
       }),
     )

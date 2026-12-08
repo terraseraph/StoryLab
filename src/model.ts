@@ -215,11 +215,14 @@ export const turned = (m: Pick<MediaItem, 'width' | 'height' | 'rotate'>) =>
 /** How long a clip lasts in the story: its trim at its speed. */
 export const clipLength = (m: MediaItem) => Math.max(0.1, (m.trimEnd - m.trimStart) / (m.speed || 1))
 
-/** What the length would be on Auto: the longest trimmed clip, or 5 s with no video. */
+/** Auto stops at a minute (the longest a story usually runs); set a length to go longer. */
+export const AUTO_MAX = 60
+
+/** What the length would be on Auto: the longest trimmed clip (up to a minute), or 5 s with no video. */
 export function autoDuration(p: Project): number {
   const vids = p.items.filter((m) => m.kind === 'video')
   if (!vids.length) return 5
-  return Math.max(...vids.map(clipLength))
+  return Math.min(AUTO_MAX, Math.max(...vids.map(clipLength)))
 }
 
 export const storyDuration = (p: Project) => p.duration ?? autoDuration(p)
