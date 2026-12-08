@@ -4,7 +4,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useSyncExternalStore, type PointerEvent } from 'react'
 import { soundingAt } from './audio'
-import { onProxies, pendingCount } from './proxies'
+import { onProxies, proxyProgress, proxyState, proxyVersion } from './proxies'
 import { Icon } from './icons'
 import { mediaBox, slotRects } from './render'
 import { ASPECTS, type Project } from './model'
@@ -205,17 +205,60 @@ export function SoundBadges({ project, player, k, onToggle }: { project: Project
   )
 }
 
-/** "Preparing preview" while proxies are made (panels may show their first frame meanwhile). */
-export function PreparingNote() {
-  const n = useSyncExternalStore(onProxies, pendingCount)
+/** A spinner on each video whose preview copy is being made: a ring that fills with its progress, or a plain
+ *  spinning ring while it waits its turn. */
+export function ProxySpinners({ project, k }: { project: Project; k: number }) {
+  useSyncExternalStore(onProxies, proxyVersion)
+  const [W, H] = ASPECTS[project.aspect]
+  const rects = slotRects(project, W, H)
+  const spots: { id: string; x: number; y: number; size: number }[] = []
+  project.order.forEach((id, i) => {
+    const r = rects[i]
+    if (r) spots.push({ id, x: (r[0] + r[2] / 2) * k, y: (r[1] + r[3] / 2) * k, size: Math.min(r[2], r[3]) * k })
+  })
+  for (const l of project.layers) {
+    if (l.type !== 'media' || l.hidden) continue
+    const m = project.items.find((it) => it.id === l.itemId)
+    if (!m) continue
+    const { hw, hh } = mediaBox(l, m, W)
+    spots.push({ id: m.id, x: l.x * W * k, y: l.y * H * k, size: Math.min(hw, hh) * 2 * k })
+  }
   return (
     <AnimatePresence>
-      {n > 0 && (
-        <motion.div className="preparing" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={SPRING} role="status">
-          <span className="prep-spin" aria-hidden />
-          Preparing preview{n > 1 ? ` · ${n}` : ''}
-        </motion.div>
-      )}
+      {spots.map(({ id, x, y, size }) => {
+        const state = proxyState(id)
+        if (state !== 'queued' && state !== 'building') return null
+        const p = proxyProgress(id)
+        const d = Math.max(34, Math.min(58, size * 0.32))
+        const r = d / 2 - 4
+        const c = 2 * Math.PI * r
+        return (
+          <motion.div
+            key={id}
+            className="proxy-spin"
+            style={{ left: x, top: y, width: d, height: d }}
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.25, transition: { duration: 0.25 } }}
+            transition={SPRING}
+            role="status"
+            aria-label={p === null ? 'Waiting to prepare this video' : `Preparing this video, ${Math.round(p * 100)}%`}
+          >
+            <svg width={d} height={d} className={p === null ? 'waiting' : ''}>
+              <circle cx={d / 2} cy={d / 2} r={r} className="ps-track" />
+              <circle
+                cx={d / 2}
+                cy={d / 2}
+                r={r}
+                className="ps-fill"
+                strokeDasharray={c}
+                strokeDashoffset={p === null ? c * 0.72 : c * (1 - Math.max(0.04, p))}
+              />
+            </svg>
+            {p !== null && d >= 40 && <span>{Math.round(p * 100)}</span>}
+          </motion.div>
+        )
+      })}
     </AnimatePresence>
   )
 }

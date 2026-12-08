@@ -22,10 +22,13 @@ export interface Proxy {
   shift: number
 }
 
-type State = { status: 'queued' | 'building' } | { status: 'ready'; proxy: Proxy } | { status: 'failed' }
+type State = { status: 'queued' } | { status: 'building'; progress: number } | { status: 'ready'; proxy: Proxy } | { status: 'failed' }
 const states = new Map<string, State>()
 const listeners = new Set<() => void>()
-const emit = () => listeners.forEach((l) => l())
+const emit = () => {
+  version++
+  listeners.forEach((l) => l())
+}
 let queue: Promise<unknown> = Promise.resolve()
 
 export const onProxies = (l: () => void) => {
@@ -51,6 +54,16 @@ export function pendingCount(): number {
 
 export const proxyState = (id: string) => states.get(id)?.status
 
+/** 0..1 while a clip's copy is being made; null when it's waiting its turn or not being made. */
+export function proxyProgress(id: string): number | null {
+  const s = states.get(id)
+  return s?.status === 'building' ? s.progress : null
+}
+
+/** A version number that changes whenever any clip's preparation changes (for redraws). */
+let version = 0
+export const proxyVersion = () => version
+
 /** Ask for a proxy covering the clip's trim (debounced by the caller's renders: repeated asks are free). */
 export function ensureProxy(m: MediaItem) {
   if (m.kind !== 'video' || !resource(m.id)?.video) return
@@ -72,7 +85,7 @@ async function build(m: MediaItem, start: number, end: number) {
     states.delete(m.id)
     return
   }
-  states.set(m.id, { status: 'building' })
+  states.set(m.id, { status: 'building', progress: 0 })
   emit()
   // Its own input on the original file, so the conversion never competes with the preview's reads.
   const input = new Input({ source: new BlobSource(res.blob), formats: ALL_FORMATS })
@@ -88,6 +101,15 @@ async function build(m: MediaItem, start: number, end: number) {
       audio: { discard: true },
     })
     if (!conv.isValid) throw new Error('proxy conversion not possible')
+    // Report progress in whole percents (the panel's ring follows it).
+    let shown = 0
+    conv.onProgress = (p) => {
+      const pct = Math.floor(p * 100)
+      if (pct === shown) return
+      shown = pct
+      states.set(m.id, { status: 'building', progress: p })
+      emit()
+    }
     await conv.execute()
     const pin = new Input({ source: new BlobSource(new Blob([target.buffer!], { type: 'video/mp4' })), formats: ALL_FORMATS })
     const video = await pin.getPrimaryVideoTrack()

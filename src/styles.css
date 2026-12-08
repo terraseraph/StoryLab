@@ -617,3 +617,13 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .preparing { position: absolute; left: 10px; top: 16px; z-index: 5; display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px 6px 9px; border-radius: 99px; background: rgba(12, 12, 16, 0.72); backdrop-filter: blur(8px); font-size: 12px; font-weight: 600; color: var(--muted); pointer-events: none; }
 .prep-spin { width: 12px; height: 12px; border-radius: 99px; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- per-video preparing spinner ---------- */
+.proxy-spin { position: absolute; z-index: 4; translate: -50% -50%; border-radius: 99px; background: rgba(12, 12, 16, 0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: grid; place-items: center; pointer-events: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
+.proxy-spin svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.proxy-spin svg.waiting { animation: spin-r 1s linear infinite; }
+@keyframes spin-r { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+.ps-track { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 3.5; }
+.ps-fill { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 0.3s ease-out; }
+.proxy-spin span { position: relative; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .proxy-spin svg.waiting { animation-duration: 3s; } }

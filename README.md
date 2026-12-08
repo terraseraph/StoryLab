@@ -72,7 +72,7 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
 - **Preview proxies.** After import, each big video gets a small copy (about 360 px on its short side, low bitrate,
   a keyframe a second, the first minute of its trim) made in the background, one at a time (`src/proxies.ts`).
   Previews play the copies; with three or more videos a panel shows its first frame until its copy is ready
-  ("Preparing preview"). The export always reads the originals.
+  (a spinner on the panel shows its progress). The export always reads the originals.
 - **Sound windows.** Only the part of a clip's sound the story can reach is decoded, so long clips stay cheap.
   While exporting, the preview releases its decoders so the export can use them all.
 - **A decode budget for previews.** All the clips on screen share a pixel budget per frame (about 1.2 MP in the

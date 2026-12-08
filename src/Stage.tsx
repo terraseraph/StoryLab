@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useAnimate } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
 import { AdjustSurface, type SurfaceSpec } from './AdjustSurface'
 import { Dividers } from './Dividers'
-import { PreparingNote, ProgressLine, SoundBadges } from './Playback'
+import { ProgressLine, ProxySpinners, SoundBadges } from './Playback'
 import { ASPECTS, type Layer, type MediaItem, type Project } from './model'
 import type { Player } from './player'
 import { layerBox, panelTree, placeMedia, slotPolys, slotRects } from './render'
@@ -382,7 +382,7 @@ export function Stage(props: Props) {
         {guides.h && <div className="guide h" />}
         {!surface && showSound && <SoundBadges project={project} player={player} k={k} onToggle={onToggleSound} />}
         {!surface && showProgress && <ProgressLine player={player} />}
-        {!surface && <PreparingNote />}
+        {!surface && <ProxySpinners project={project} k={k} />}
         {surface && <AdjustSurface spec={surface} onTap={onSurfaceTap} />}
       </motion.div>
     </div>
