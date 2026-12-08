@@ -15,14 +15,39 @@ export class Compositor {
   private looks: LookRenderer | null = null
   private graded = new Map<string, { canvas: HTMLCanvasElement; key: string }>()
 
-  /** `scale` is output pixels → decode pixels (preview passes its on-screen scale, export passes 1). */
-  sync(p: Project, W: number, H: number, scale: number) {
+  /**
+   * `scale` is output pixels → decode pixels (preview passes its on-screen scale, export passes 1).
+   * `budget` caps the decoded pixels per frame across every visible clip: the more clips, the smaller each one
+   * decodes. Previews set it; the export doesn't (every clip at full size).
+   */
+  sync(p: Project, W: number, H: number, scale: number, budget = Infinity) {
     const keep = new Set<string>()
+    // Every visible clip and the box it fills.
+    const clips: [MediaItem, number[]][] = []
+    const rects = slotRects(p, W, H)
+    p.order.forEach((id, i) => {
+      const m = p.items.find((it) => it.id === id)
+      if (m && rects[i]) clips.push([m, rects[i]])
+    })
+    for (const l of p.layers) {
+      if (l.type !== 'media' || l.hidden) continue
+      const m = p.items.find((it) => it.id === l.itemId)
+      if (!m) continue
+      const { hw, hh } = mediaBox(l, m, W)
+      clips.push([{ ...m, zoom: 1, fit: 'cover' }, [0, 0, hw * 2, hh * 2]])
+    }
+    // Shrink everyone evenly until the total fits the budget.
+    const videos = clips.filter(([m]) => m.kind === 'video' && resource(m.id)?.video)
+    const pixels = videos.reduce((sum, [m, r]) => {
+      const w = decodeWidth(m, r, scale)
+      return sum + w * ((w * m.height) / m.width)
+    }, 0)
+    const fit = pixels > budget ? Math.sqrt(budget / pixels) : 1
     const want = (m: MediaItem, rect: number[]) => {
       const res = resource(m.id)
       if (m.kind !== 'video' || !res?.video) return
       keep.add(m.id)
-      const w = decodeWidth(m, rect, scale)
+      const w = decodeWidth(m, rect, scale * fit)
       const have = this.streams.get(m.id)
       // Keep a decoder that is big enough and not wastefully big, so pinching doesn't churn decoders.
       if (have && have.width >= w && have.width <= w * 2) {
@@ -32,18 +57,7 @@ export class Compositor {
       have?.dispose()
       this.streams.set(m.id, new VideoStream(res.video, m, w))
     }
-    const rects = slotRects(p, W, H)
-    p.order.forEach((id, i) => {
-      const m = p.items.find((it) => it.id === id)
-      if (m && rects[i]) want(m, rects[i])
-    })
-    for (const l of p.layers) {
-      if (l.type !== 'media' || l.hidden) continue
-      const m = p.items.find((it) => it.id === l.itemId)
-      if (!m) continue
-      const { hw, hh } = mediaBox(l, m, W)
-      want({ ...m, zoom: 1, fit: 'cover' }, [0, 0, hw * 2, hh * 2])
-    }
+    for (const [m, r] of clips) want(m, r)
     for (const [id, s] of this.streams) {
       if (!keep.has(id)) {
         s.dispose()

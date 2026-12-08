@@ -10,6 +10,9 @@ export class Player {
   private canvas: HTMLCanvasElement | null = null
   private ctx: CanvasRenderingContext2D | null = null
   private comp = new Compositor()
+
+  /** `budget`: decoded pixels per frame across all clips (see Compositor.sync). */
+  constructor(private budget = 1_200_000) {}
   private project: Project | null = null
   private raf = 0
   private busy = false
@@ -50,7 +53,7 @@ export class Player {
     const c = this.canvas
     if (c) {
       const [W, H] = ASPECTS[p.aspect]
-      this.comp.sync(p, W, H, c.width / W)
+      this.comp.sync(p, W, H, c.width / W, this.budget)
     }
     this.updateAudio()
     if (this.time > this.duration) this.time = 0

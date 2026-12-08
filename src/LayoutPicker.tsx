@@ -29,7 +29,8 @@ function LiveCard({ project, width }: { project: Project; width: number }) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     c.width = Math.round(width * dpr)
     c.height = Math.round(height * dpr)
-    const pl = new Player()
+    // A small decode budget: this card is a preview of a preview.
+    const pl = new Player(350_000)
     player.current = pl
     pl.attach(c)
     pl.setProject(latest.current)
@@ -127,7 +128,13 @@ export function LayoutPicker({ project, onPick, onClose }: {
     setActive(startIndex)
   }, [aspect, step, startIndex, n])
 
+  // Only play the middle card once the swipe has settled, so swiping past cards doesn't spin decoders up and down.
+  const [settled, setSettled] = useState(true)
+  const settleTimer = useRef(0)
   const onScroll = () => {
+    setSettled(false)
+    clearTimeout(settleTimer.current)
+    settleTimer.current = window.setTimeout(() => setSettled(true), 280)
     const el = scroller.current
     if (!el) return
     const i = Math.max(0, Math.min(layouts.length - 1, Math.round(el.scrollLeft / step)))
@@ -186,7 +193,7 @@ export function LayoutPicker({ project, onPick, onClose }: {
               transition={{ ...SPRING, delay: Math.min(i, 4) * 0.04 }}
               whileTap={{ scale: on ? 0.97 : 0.88 }}
             >
-              {on ? <LiveCard project={p} width={cardW} /> : <StoryThumb project={p} width={cardW} layers />}
+              {on && settled ? <LiveCard project={p} width={cardW} /> : <StoryThumb project={p} width={cardW} layers />}
               {cuts && <Dividers tree={cuts} width={cardW} height={cardH} show="all" onBegin={() => (dividerAt.current = performance.now())} onLive={setTree} onEnd={() => (dividerAt.current = performance.now())} />}
               {l.id === suggested && n > 0 && <span className="badge">Suggested</span>}
             </motion.button>

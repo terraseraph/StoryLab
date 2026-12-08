@@ -73,7 +73,8 @@ export function Stage(props: Props) {
   useEffect(() => {
     const c = canvasRef.current!
     if (!size.w) return
-    const dpr = Math.min(window.devicePixelRatio || 1, 3)
+    // 2x is sharp enough for a preview; 3x screens would otherwise draw (and decode) at nearly export size.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const bw = Math.min(W, Math.round(size.w * dpr))
     if (c.width !== bw) {
       c.width = bw

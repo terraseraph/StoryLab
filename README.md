@@ -69,6 +69,10 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
   In a 3×3 grid on a 1080-wide story, each clip decodes at about 360 px wide, so nine 4K clips cost roughly the same as one.
   The preview goes further and decodes at the on-screen size. Decoders are re-chosen only when a tile needs at
   least 2× more or less detail, so pinching doesn't thrash them.
+- **A decode budget for previews.** All the clips on screen share a pixel budget per frame (about 1.2 MP in the
+  editor, 0.35 MP in Choose a layout and the photo preview), so the more videos, the smaller each one decodes. The
+  preview canvas renders at most 2x, and Choose a layout only plays its middle card once a swipe settles. The export
+  ignores the budget and decodes every clip at full size.
 - **Decode and encode** use [Mediabunny](https://mediabunny.dev) on top of WebCodecs (hardware-accelerated on phones).
   Each clip is one sequential frame stream (`VideoStream`): playing forward steps the decoder, and seeking restarts it.
 - **Filters are one WebGL shader** (`src/looks.ts`), applied per panel to the already-downscaled frame before it is

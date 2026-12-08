@@ -342,7 +342,7 @@ function StillPreview({ project, time, width }: { project: Project; time: number
     const c = ref.current!
     comp.current ??= new Compositor()
     const k = w / W
-    comp.current.sync(project, W, H, k)
+    comp.current.sync(project, W, H, k, 350_000)
     comp.current.frames(project, time).then((frames) => {
       if (!alive) return
       const ctx = c.getContext('2d')!
