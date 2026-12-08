@@ -100,7 +100,7 @@ export function MoreSheet({ onClose, settings }: { onClose: () => void; settings
       <p className="sub">Longest story</p>
       <div className="chips">
         {MAX_LENGTHS.map((n) => (
-          <Seg key={n} on={settings.maxLength === n} onClick={() => setSettings({ maxLength: n })} group="maxlen">
+          <Seg key={n} on={settings.storyMax === n} onClick={() => setSettings({ storyMax: n })} group="maxlen">
             {n}s
           </Seg>
         ))}

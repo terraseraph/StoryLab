@@ -219,7 +219,7 @@ export const clipLength = (m: MediaItem) => Math.max(0.1, (m.trimEnd - m.trimSta
 
 /** Auto stops at a minute (the longest a story usually runs); set a length to go longer. */
 /** The longest a story can be (a device setting, 60 s unless changed). */
-export const maxLength = () => getSettings().maxLength
+export const maxLength = () => getSettings().storyMax
 
 /** What the length would be on Auto: the longest trimmed clip (up to a minute), or 5 s with no video. */
 export function autoDuration(p: Project): number {

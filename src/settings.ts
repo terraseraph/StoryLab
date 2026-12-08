@@ -10,7 +10,7 @@ export interface Settings {
   /** Preview decode budget. */
   quality: PreviewQuality
   /** Longest story, in seconds: clips are only ever decoded (and copied) this far past their trim start. */
-  maxLength: MaxLength
+  storyMax: MaxLength
 }
 
 export type MaxLength = 15 | 30 | 60 | 90
@@ -20,7 +20,7 @@ export const MAX_LENGTHS: MaxLength[] = [15, 30, 60, 90]
 export const BUDGETS: Record<PreviewQuality, number> = { saver: 600_000, balanced: 1_200_000, sharp: 2_400_000 }
 
 const KEY = 'storylab.settings'
-const DEFAULTS: Settings = { stats: false, parallel: 2, quality: 'balanced', maxLength: 60 }
+const DEFAULTS: Settings = { stats: false, parallel: 2, quality: 'balanced', storyMax: 15 }
 
 let current: Settings = (() => {
   try {
@@ -39,7 +39,9 @@ export const subscribeSettings = (l: () => void) => {
 export function setSettings(patch: Partial<Settings>) {
   current = { ...current, ...patch }
   try {
-    localStorage.setItem(KEY, JSON.stringify(current))
+    // Only what the user changed is remembered, so a better default later still reaches everyone else.
+    const changed = Object.fromEntries(Object.entries(current).filter(([k, v]) => DEFAULTS[k as keyof Settings] !== v))
+    localStorage.setItem(KEY, JSON.stringify(changed))
   } catch {
     /* not remembered */
   }

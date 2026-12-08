@@ -10,7 +10,7 @@ import { getSettings, subscribeSettings } from './settings'
 
 const SHORT_SIDE = 360
 /** A proxy covers this much of the clip from its trim start (at its speed): the longest a story can be, plus a little. */
-const span = () => getSettings().maxLength + 2
+const span = () => getSettings().storyMax + 2
 
 export interface Proxy {
   input: Input
