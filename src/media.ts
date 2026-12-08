@@ -226,6 +226,14 @@ export class VideoStream {
     this.item = m
   }
 
+  /** Decoded frame height (for stats): the frame keeps the source's shape. */
+  get height() {
+    const r = this.item.rotate === 90 || this.item.rotate === 270
+    const w = r ? this.item.height : this.item.width
+    const h = r ? this.item.width : this.item.height
+    return Math.round((this.width * h) / w)
+  }
+
   localTime(t: number) {
     const m = this.item
     const len = Math.max(0.05, m.trimEnd - m.trimStart)

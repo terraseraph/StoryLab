@@ -1,10 +1,11 @@
 // Preview proxies. Phone video is usually 1080p–4K; even shown small, decoding it means unpacking every full-size
 // frame, and a few of those at once is more than a phone's decoders can take. So after import, each video gets a
 // small, light copy (about 360 px on its short side, low bitrate, a keyframe every second) made in the background,
-// one at a time. Previews play the copies; the export always reads the originals.
+// a couple at a time (the "copies at once" setting). Previews play the copies; the export always reads the originals.
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, type InputVideoTrack } from 'mediabunny'
 import { resource } from './media'
 import type { MediaItem } from './model'
+import { getSettings, subscribeSettings } from './settings'
 
 const SHORT_SIDE = 360
 /** A proxy covers up to this much of the clip (at its speed): stories are at most a minute. */
@@ -29,7 +30,28 @@ const emit = () => {
   version++
   listeners.forEach((l) => l())
 }
-let queue: Promise<unknown> = Promise.resolve()
+/** Waiting their turn, in order; `running` are being made now (up to the "copies at once" setting). */
+const waiting: (() => Promise<void>)[] = []
+let running = 0
+function pump() {
+  const max = getSettings().parallel
+  while (running < max && waiting.length) {
+    const job = waiting.shift()!
+    running++
+    job().finally(() => {
+      running--
+      pump()
+    })
+  }
+}
+subscribeSettings(pump)
+
+/** Proxy counts for the stats overlay. */
+export function proxyCounts() {
+  const c = { ready: 0, building: 0, queued: 0, failed: 0 }
+  for (const s of states.values()) c[s.status]++
+  return c
+}
 
 export const onProxies = (l: () => void) => {
   listeners.add(l)
@@ -76,7 +98,8 @@ export function ensureProxy(m: MediaItem) {
   const end = Math.min(m.duration, m.trimStart + SPAN * (m.speed || 1))
   states.set(m.id, { status: 'queued' })
   emit()
-  queue = queue.then(() => build(m, start, end)).catch(() => undefined)
+  waiting.push(() => build(m, start, end).catch(() => undefined))
+  pump()
 }
 
 async function build(m: MediaItem, start: number, end: number) {

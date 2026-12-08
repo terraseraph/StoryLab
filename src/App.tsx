@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   addFloating,
   addSticker,
@@ -38,9 +38,11 @@ import { ExportSheet, LayoutSheet, LengthSheet, Sheet, SPRING, TextEditor, TrimS
 import { filterParams, styleParams } from './specs'
 import { Stage, type Selection } from './Stage'
 import { InstallCard } from './InstallCard'
+import { MoreSheet, StatsOverlay } from './Nerds'
+import { BUDGETS, getSettings, subscribeSettings } from './settings'
 import { useHistory } from './useHistory'
 
-type Panel = 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'speed' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | 'stickers' | 'animate' | 'scolor' | null
+type Panel = 'more' | 'add' | 'layout' | 'style' | 'sound' | 'trim' | 'speed' | 'filters' | 'crop' | 'color' | 'length' | 'layers' | 'adjust' | 'stickers' | 'animate' | 'scolor' | null
 type Screen = 'home' | 'pick' | 'edit'
 
 const ACCEPT = 'image/*,video/*,.heic,.heif,.gif,.webp'
@@ -84,6 +86,8 @@ export function App() {
   const [exporting, setExporting] = useState(false)
   const [clean, setClean] = useState(false)
   const [timeline, setTimeline] = useState(false)
+  const settings = useSyncExternalStore(subscribeSettings, getSettings)
+  useEffect(() => player.setBudget(BUDGETS[settings.quality]), [player, settings.quality])
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState('')
   const [draft, setDraft] = useState(false)
@@ -453,6 +457,7 @@ export function App() {
     D('stickers', Icon.emoji, 'Stickers', () => openPanel('stickers'), { opens: true, color: HUE.layer }),
     D('style', Icon.style, 'Style', () => openPanel('style'), { opens: true, color: HUE.style }),
     D('sound', Icon.sound, 'Sound', () => openPanel('sound'), { opens: true, color: HUE.sound }),
+    D('more', Icon.more, 'More', () => openPanel('more'), { opens: true, color: '#a3a3a3' }),
   ]
 
   let ctx: { id: string; label: string; color: string; tools: ToolDef[] } | null = null
@@ -564,6 +569,8 @@ export function App() {
   const close = () => setPanel(null)
   const sheet = (() => {
     switch (panel) {
+      case 'more':
+        return <MoreSheet key="more" settings={settings} onClose={close} />
       case 'add':
         return <AddSheet key="add" room={roomLeft(project)} onPick={onAdd} onClose={close} source={source} onSource={setSource} />
       case 'layout':
@@ -700,6 +707,7 @@ export function App() {
     color: { label: 'Colour', color: ctx?.color ?? HUE.panel, pick: 'Colour' },
     adjust: { label: 'Adjust', color: HUE.layer, pick: 'Adjust' },
     stickers: { label: 'Stickers', color: HUE.layer, pick: 'Stickers' },
+    more: { label: 'More', color: '#a3a3a3', pick: 'More' },
     animate: { label: 'Animate', color: HUE.layer, pick: 'Animate' },
     scolor: { label: 'Colour', color: HUE.layer, pick: 'Colour' },
     length: { label: 'Story length', color: HUE.story },
@@ -830,6 +838,7 @@ export function App() {
             <ExportSheet key="export" project={project} startMode={mode} startTime={mode === 'photo' ? project.photoAt : player.time} onClose={() => setExporting(false)} onLive={setLive} onChange={(p) => commit(() => p)} onBegin={begin} onEnd={end} />
           )}
         </AnimatePresence>
+        {settings.stats && !clean && <StatsOverlay player={player} />}
         <Toast text={busy || toast} />
       </div>
     </MotionConfig>

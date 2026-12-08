@@ -56,6 +56,7 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
 | **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |
 | **Photo or video** | A switch in the top bar. Auto makes a photo while everything is still and a video once anything moves or makes sound (a video, GIF, animated text or sticker, music, voiceover). In photo mode the story holds still and the time pill picks the frame the photo is taken from. |
+| **More** | Stats for nerds (frame time, fps, dropped frames, heap used / total / max, decoders and decoded pixels against the budget, preview copies, canvas, audio, storage, device), Preview quality (Saver / Balanced / Sharp decode budget) and how many preview copies are made at once (1–3). Remembered on the device. |
 | **Export & share** | Video (MP4, H.264 at 30 fps, AAC sound) or a Photo (JPEG or PNG of any moment you pick), at 1080p or 720p, with progress and Cancel. Then the share sheet (Instagram, TikTok, Messages…) where supported, and *Save video* everywhere. |
 
 Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, Esc to deselect, arrows to nudge
@@ -70,7 +71,7 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
   The preview goes further and decodes at the on-screen size. Decoders are re-chosen only when a tile needs at
   least 2× more or less detail, so pinching doesn't thrash them.
 - **Preview proxies.** After import, each big video gets a small copy (about 360 px on its short side, low bitrate,
-  a keyframe a second, the first minute of its trim) made in the background, one at a time (`src/proxies.ts`).
+  a keyframe a second, the first minute of its trim) made in the background, two at a time by default (`src/proxies.ts`).
   Previews play the copies; with three or more videos a panel shows its first frame until its copy is ready
   (a spinner on the panel shows its progress). The export always reads the originals.
 - **Sound windows.** Only the part of a clip's sound the story can reach is decoded, so long clips stay cheap.

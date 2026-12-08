@@ -14,12 +14,46 @@ export class Player {
 
   private suspended = false
 
+  /** Frame times (ms) of the last draws, and frames skipped because the previous one wasn't done. */
+  private frameMs: number[] = []
+  private dropped = 0
+  private drawn = 0
+  private since = performance.now()
+
   /** `budget`: decoded pixels per frame across all clips (see Compositor.sync). */
-  constructor(private budget = 1_200_000) {
+  constructor(public budget = 1_200_000) {
     // A preview proxy finished: switch to it.
     onProxies(() => {
       if (this.project && !this.suspended) this.setProject(this.project)
     })
+  }
+
+  /** Numbers for the stats overlay; resets the per-second counters. */
+  stats() {
+    const now = performance.now()
+    const secs = Math.max(0.001, (now - this.since) / 1000)
+    const ms = this.frameMs
+    const out = {
+      fps: this.drawn / secs,
+      dropped: this.dropped,
+      avgMs: ms.length ? ms.reduce((a, b) => a + b, 0) / ms.length : 0,
+      maxMs: ms.length ? Math.max(...ms) : 0,
+      canvas: this.canvas ? `${this.canvas.width}×${this.canvas.height}` : '-',
+      audio: this.actx ? `${this.actx.state} · ${(this.actx.sampleRate / 1000).toFixed(1)} kHz` : 'not started',
+      sources: this.sources.length,
+      budget: this.budget,
+      suspended: this.suspended,
+      ...this.comp.stats(),
+    }
+    this.drawn = 0
+    this.since = now
+    return out
+  }
+
+  /** Change the preview's decode budget (Preview quality) and re-pick decoder sizes. */
+  setBudget(b: number) {
+    this.budget = b
+    if (this.project) this.setProject(this.project)
   }
 
   /** Release every decoder (while the export needs them all); resume() picks up where it was. */
@@ -189,9 +223,14 @@ export class Player {
       this.emit()
       this.dirty = true
     }
-    if (!this.dirty || this.busy) return
+    if (!this.dirty) return
+    if (this.busy) {
+      if (this.playing) this.dropped++
+      return
+    }
     this.dirty = false
     this.busy = true
+    const began = performance.now()
     const ctx = this.ctx
     const [W, H] = ASPECTS[p.aspect]
     const k = this.canvas.width / W
@@ -206,6 +245,9 @@ export class Player {
         ctx.setTransform(k, 0, 0, k, 0, 0)
         // Paused at the start, show text and stickers fully in rather than at the first frame of their entrance.
         drawStory(ctx, p, W, H, frames, this.playing || t > 0.01 ? t : 30)
+        this.frameMs.push(performance.now() - began)
+        if (this.frameMs.length > 90) this.frameMs.shift()
+        this.drawn++
       })
       .catch((err) => console.warn('preview frame failed', err))
       .finally(() => {

@@ -107,6 +107,13 @@ export class Compositor {
     return { source: g.canvas, width: f.width, height: f.height }
   }
 
+  /** Decoders running and their total decoded pixels per frame (stats overlay). */
+  stats() {
+    let pixels = 0
+    for (const s of this.streams.values()) pixels += s.width * s.height
+    return { decoders: this.streams.size, pixels, stills: this.stills.size }
+  }
+
   async frames(p: Project, t: number): Promise<Map<string, Frame>> {
     const raw = new Map<string, Frame>()
     const ids = [...p.order, ...floatingIds(p)]
