@@ -3,7 +3,7 @@ import { hasSound } from './audio'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Compositor } from './compositor'
-import { canShareFiles, ExportCancelled, exportStill, exportStory, outputSize, saveFile, shareFile, type ExportQuality, type StillFormat } from './export'
+import { canShareFiles, ExportCancelled, exportStill, exportStory, outputSize, saveFile, shareFile, type ExportQuality, type ExportSources, type ExportStatus, type StillFormat } from './export'
 import { Icon } from './icons'
 import { layoutsFor } from './layouts'
 import { resource } from './media'
@@ -327,7 +327,7 @@ export function TextEditor({ layer, onChange, onDone }: { layer: TextLayer; onCh
   )
 }
 
-type ExportState = { kind: 'idle' } | { kind: 'running'; progress: number } | { kind: 'done'; file: File; url: string } | { kind: 'error'; message: string }
+type ExportState = { kind: 'idle' } | { kind: 'running'; progress: number; label: string } | { kind: 'done'; file: File; url: string } | { kind: 'error'; message: string }
 
 /** The story at one moment, drawn small with the real renderer (for picking a photo's frame). */
 function StillPreview({ project, time, width }: { project: Project; time: number; width: number }) {
@@ -373,6 +373,7 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
   const [format, setFormat] = useState<StillFormat>('jpeg')
   const [stillAt, setStillAt] = useState(startTime)
   const [quality, setQuality] = useState<ExportQuality>('1080p')
+  const [sources, setSources] = useState<ExportSources>('smart')
   const [state, setState] = useState<ExportState>({ kind: 'idle' })
   const [note, setNote] = useState('')
   const abort = useRef<AbortController | null>(null)
@@ -381,16 +382,23 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => () => void (state.kind === 'done' && URL.revokeObjectURL(state.url)), [state])
 
+  const onStatus = (s: ExportStatus) =>
+    setState(
+      s.stage === 'preparing'
+        ? { kind: 'running', progress: s.progress, label: `Preparing clips ${Math.min(s.total, s.done + 1)} of ${s.total}…` }
+        : { kind: 'running', progress: s.progress, label: 'Rendering on your device…' },
+    )
+
   const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`)
   const run = async () => {
     abort.current = new AbortController()
     started.current = performance.now()
-    setState({ kind: 'running', progress: 0 })
+    setState({ kind: 'running', progress: 0, label: 'Getting ready…' })
     try {
       const file =
         mode === 'photo'
-          ? await exportStill(project, quality, stillAt, format)
-          : await exportStory(project, quality, (progress) => setState({ kind: 'running', progress }), abort.current.signal)
+          ? await exportStill(project, quality, stillAt, format, sources, onStatus)
+          : await exportStory(project, quality, onStatus, abort.current.signal, sources)
       setState({ kind: 'done', file, url: URL.createObjectURL(file) })
       navigator.vibrate?.([10, 40, 18])
       const secs = ((performance.now() - started.current) / 1000).toFixed(1)
@@ -508,6 +516,19 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
               </label>
             </>
           )}
+          <p className="sub">Sources</p>
+          <div className="chips">
+            {(['smart', 'originals'] as ExportSources[]).map((s) => (
+              <motion.button whileTap={{ scale: 0.92 }} key={s} className={`chip ${sources === s ? 'on' : ''}`} disabled={running} onClick={() => setSources(s)}>
+                {s === 'smart' ? 'Smart' : 'Originals'}
+              </motion.button>
+            ))}
+          </div>
+          <p className="hint">
+            {sources === 'smart'
+              ? 'Reuses the preview copies where they\'re sharp enough for their panel, and makes sharper copies where they aren\'t. Reliable with many videos.'
+              : 'Reads every video at full size. Sharpest, but phones can run out of decoders with more than a few videos.'}
+          </p>
           <p className="hint center">
             {w}×{h} · {mode === 'photo' ? (format === 'png' ? 'PNG' : 'JPEG') : `30 fps · ${D.toFixed(1)}s · MP4${hasSound(project) ? ' with sound' : ', silent'}`}
           </p>
@@ -516,7 +537,9 @@ export function ExportSheet({ project, startMode, startTime, onClose, onLive, on
               <div className="progress">
                 <motion.div animate={{ width: `${state.progress * 100}%` }} transition={{ type: 'spring', bounce: 0, visualDuration: 0.2 }} />
               </div>
-              <p className="hint center">Rendering on your device… {Math.round(state.progress * 100)}%</p>
+              <p className="hint center">
+                {state.label} {Math.round(state.progress * 100)}%
+              </p>
               <motion.button whileTap={{ scale: 0.95 }} className="big-btn" onClick={() => abort.current?.abort()}>
                 Cancel
               </motion.button>

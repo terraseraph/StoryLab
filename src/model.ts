@@ -162,7 +162,8 @@ export interface Project {
   photoAt: number
 }
 
-export const MAX_ITEMS = 9
+/** Up to 16: previews play small copies, and the export reuses them where they're sharp enough. */
+export const MAX_ITEMS = 16
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
 

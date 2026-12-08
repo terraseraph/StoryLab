@@ -11,9 +11,11 @@ import {
   QUALITY_HIGH,
   QUALITY_MEDIUM,
 } from 'mediabunny'
-import { Compositor } from './compositor'
+import { Compositor, visibleClips, type Source } from './compositor'
+import { resource } from './media'
+import { makeExportCopy, proxyFor, shortOf, whenSettled, type Proxy } from './proxies'
 import { hasSound, renderMix } from './audio'
-import { ASPECTS, storyDuration, type Project } from './model'
+import { ASPECTS, storyDuration, type MediaItem, type Project } from './model'
 import { drawStory } from './render'
 
 export type ExportQuality = '1080p' | '720p'
@@ -54,11 +56,84 @@ async function writeAudio(mix: AudioBuffer, src: AudioBufferSource, signal: Abor
   }
 }
 
+
+/** Where an export reads its video: Smart reuses sharp-enough copies, Originals always reads the full files. */
+export type ExportSources = 'smart' | 'originals'
+
+/** What the export is doing: making copies, or rendering frames. */
+export type ExportStatus = { stage: 'preparing'; done: number; total: number; progress: number } | { stage: 'rendering'; progress: number }
+
+/** At most this many full-size originals are decoded at once; more than that and phones run out of decoders. */
+const MAX_ORIGINALS = 2
+const COPY_SIZES = [480, 540, 720, 1080, 1440, 2160]
+
+/**
+ * Pick each clip's source for an export at W×H. Smart: a preview copy where it's at least as sharp as the panel
+ * needs; otherwise the original if only a couple of clips need one; otherwise a copy made at exactly the size needed.
+ * Returns the sources and the copies to throw away afterwards.
+ */
+async function planSources(project: Project, W: number, H: number, mode: ExportSources, onStatus: (s: ExportStatus) => void, signal: AbortSignal) {
+  const sources = new Map<string, Source>()
+  const made: Proxy[] = []
+  if (mode === 'originals') return { sources, made }
+  const clips = visibleClips(project, W, H).filter(([m]) => m.kind === 'video' && resource(m.id)?.video)
+  // Copies still being made for the preview are worth waiting for: they're usually exactly what a grid needs.
+  await Promise.all(clips.map(([m]) => whenSettled(m.id)))
+  const sharper: { m: MediaItem; short: number }[] = []
+  for (const [m, rect] of clips) {
+    // The exact source scale this panel shows the clip at (cover or fit, times zoom), as a short-side size.
+    const tw = m.rotate === 90 || m.rotate === 270 ? m.height : m.width
+    const th = m.rotate === 90 || m.rotate === 270 ? m.width : m.height
+    const fit = m.fit === 'contain' ? Math.min(rect[2] / tw, rect[3] / th) : Math.max(rect[2] / tw, rect[3] / th)
+    const needShort = Math.min(m.width, m.height) * fit * m.zoom
+    const proxy = proxyFor(m)
+    if (proxy && shortOf(proxy) >= needShort * 0.9) {
+      sources.set(m.id, { track: proxy.video, shift: proxy.shift, width: proxy.width })
+      continue
+    }
+    sharper.push({ m, short: needShort })
+  }
+  // A couple of originals are fine; beyond that each gets a copy at the size its panel needs.
+  if (sharper.length > MAX_ORIGINALS) {
+    const total = sharper.length
+    let done = 0
+    const progress = new Map<string, number>()
+    const report = () => {
+      const sum = [...progress.values()].reduce((a, b) => a + b, 0)
+      onStatus({ stage: 'preparing', done, total, progress: (done + sum) / total })
+    }
+    report()
+    await Promise.all(
+      sharper.map(async ({ m, short }) => {
+        const own = Math.min(m.width, m.height)
+        const size = Math.min(own, COPY_SIZES.find((c) => c >= short) ?? own)
+        if (signal.aborted) throw new ExportCancelled()
+        const copy = await makeExportCopy(m, size, (p) => {
+          progress.set(m.id, p)
+          report()
+        })
+        made.push(copy)
+        sources.set(m.id, { track: copy.video, shift: copy.shift, width: copy.width })
+        progress.delete(m.id)
+        done++
+        report()
+      }),
+    )
+  }
+  return { sources, made }
+}
+
+const friendly = (err: unknown) => {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /decod/i.test(msg) ? new Error('A video couldn\'t be decoded. Try Smart sources, 720p, or fewer videos.', { cause: err }) : err
+}
+
 export async function exportStory(
   project: Project,
   quality: ExportQuality,
-  onProgress: (f: number) => void,
+  onStatus: (s: ExportStatus) => void,
   signal: AbortSignal,
+  sourcesMode: ExportSources = 'smart',
 ): Promise<File> {
   const [W, H] = outputSize(project, quality)
   if (!(await canEncodeVideo('avc', { width: W, height: H }))) {
@@ -79,24 +154,28 @@ export async function exportStory(
   if (audio) output.addAudioTrack(audio)
 
   const comp = new Compositor()
+  let made: Proxy[] = []
   try {
+    const plan = await planSources(project, W, H, sourcesMode, onStatus, signal)
+    made = plan.made
     await output.start()
     if (audio && mix) await writeAudio(mix, audio, signal)
-    comp.sync(project, W, H, 1)
+    comp.sync(project, W, H, 1, Infinity, plan.sources)
     const frames = Math.max(1, Math.round(duration * FPS))
     for (let i = 0; i < frames; i++) {
       if (signal.aborted) throw new ExportCancelled()
       const t = i / FPS
       drawStory(ctx, project, W, H, await comp.frames(project, t), t)
       await video.add(t, 1 / FPS)
-      onProgress((i + 1) / frames)
+      onStatus({ stage: 'rendering', progress: (i + 1) / frames })
     }
     await output.finalize()
   } catch (err) {
     if (output.state !== 'finalized' && output.state !== 'canceled') await output.cancel().catch(() => undefined)
-    throw err
+    throw friendly(err)
   } finally {
     comp.dispose()
+    for (const c of made) c.input.dispose()
   }
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')
   return new File([target.buffer!], `storylab-${stamp}.mp4`, { type: 'video/mp4' })
@@ -130,16 +209,22 @@ export function saveFile(file: File) {
 export type StillFormat = 'jpeg' | 'png'
 
 /** One moment of the story as a photo, at full output size (1080p) or 720p. */
-export async function exportStill(project: Project, quality: ExportQuality, time: number, format: StillFormat): Promise<File> {
+export async function exportStill(project: Project, quality: ExportQuality, time: number, format: StillFormat, sourcesMode: ExportSources = 'smart', onStatus: (s: ExportStatus) => void = () => undefined): Promise<File> {
   const [W, H] = outputSize(project, quality)
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
   const ctx = canvas.getContext('2d', { alpha: false })!
   const comp = new Compositor()
+  let made: Proxy[] = []
   try {
-    comp.sync(project, W, H, 1)
+    const plan = await planSources(project, W, H, sourcesMode, onStatus, new AbortController().signal)
+    made = plan.made
+    comp.sync(project, W, H, 1, Infinity, plan.sources)
     drawStory(ctx, project, W, H, await comp.frames(project, time), time)
+  } catch (err) {
+    throw friendly(err)
   } finally {
     comp.dispose()
+    for (const c of made) c.input.dispose()
   }
   const type = format === 'png' ? 'image/png' : 'image/jpeg'
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, type, 0.92))

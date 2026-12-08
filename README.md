@@ -33,8 +33,8 @@ for style, teal for sound. Tools that open another level have a dot.
 
 | | |
 | --- | --- |
-| **Start** | Pick up to 9 photos, videos and GIFs (JPEG, PNG, WebP, HEIC, GIF, MP4, MOV, WebM) from your gallery, or from **Files** (the system file picker: Drive, Downloads, other cloud apps), or start with a blank canvas. The Add panel remembers Gallery or Files. |
-| **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. The layouts (regular, comic and manga) fit 1–9 items, on any of seven canvas shapes: 9:16, 4:5, 3:4, 1:1, 4:3, 16:9 and 21:9. A chip on the story shows the current layout and reopens the picker. A Style row tries the frame presets (Clean, Comic, Gallery, Soft, Sticker) on every preview at once. Below that, your media as thumbnails: tap one to switch it between *in the layout* and *on top* (floating); the layouts update to match. |
+| **Start** | Pick up to 16 photos, videos and GIFs (JPEG, PNG, WebP, HEIC, GIF, MP4, MOV, WebM) from your gallery, or from **Files** (the system file picker: Drive, Downloads, other cloud apps), or start with a blank canvas. The Add panel remembers Gallery or Files. |
+| **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. The layouts (regular, comic and manga) fit 1–16 items, on any of seven canvas shapes: 9:16, 4:5, 3:4, 1:1, 4:3, 16:9 and 21:9. A chip on the story shows the current layout and reopens the picker. A Style row tries the frame presets (Clean, Comic, Gallery, Soft, Sticker) on every preview at once. Below that, your media as thumbnails: tap one to switch it between *in the layout* and *on top* (floating); the layouts update to match. |
 | **Dividers** | Every layout that tiles the story is a tree of cuts, so each divider moves on its own: drag its handle to resize the panels either side, tap it and drag its ends to tilt it, double-tap to straighten. Works in Choose a layout (on the live preview) and in the editor (on the selected panel, or everywhere while Layout is open). |
 | **Comic & manga pages** | Slanted-panel layouts for 2–6 items (Slash, Lean, Comic, Manga, Action). Panels are real polygons: the spacing between them stays even along the slant, corners round, borders follow the edges, and taps and the selection ring follow the shape. |
 | **Arrange** | Drag inside a panel to reframe it, pinch (or scroll) to zoom, hold a panel and drag it onto another to swap. |
@@ -73,7 +73,11 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
 - **Preview proxies.** After import, each big video gets a small copy (about 360 px on its short side, low bitrate,
   a keyframe a second, the first minute of its trim) made in the background, two at a time by default (`src/proxies.ts`).
   Previews play the copies; with three or more videos a panel shows its first frame until its copy is ready
-  (a spinner on the panel shows its progress). The export always reads the originals.
+  (a spinner on the panel shows its progress).
+- **Smart export sources.** For each clip the export uses the preview copy if it's at least as sharp as its panel
+  needs at the export size (a 3×3 grid at 1080p needs 360 px: exactly the copy), the original if only one or two clips
+  need more, and otherwise a copy made at the size the panel needs ("Preparing clips 2 of 4"). So many videos never
+  means many full-size decoders. *Originals* on the export screen always reads the full files.
 - **Sound windows.** Only the part of a clip's sound the story can reach is decoded, so long clips stay cheap.
   While exporting, the preview releases its decoders so the export can use them all.
 - **A decode budget for previews.** All the clips on screen share a pixel budget per frame (about 1.2 MP in the

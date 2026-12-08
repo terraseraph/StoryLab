@@ -1,7 +1,8 @@
 // Preview proxies. Phone video is usually 1080p–4K; even shown small, decoding it means unpacking every full-size
 // frame, and a few of those at once is more than a phone's decoders can take. So after import, each video gets a
 // small, light copy (about 360 px on its short side, low bitrate, a keyframe every second) made in the background,
-// a couple at a time (the "copies at once" setting). Previews play the copies; the export always reads the originals.
+// a couple at a time (the "copies at once" setting). Previews play the copies. The export reuses them where they're
+// sharp enough for their panel, and makes bigger copies (or reads the originals) where they aren't (see export.ts).
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, type InputVideoTrack } from 'mediabunny'
 import { resource } from './media'
 import type { MediaItem } from './model'
@@ -14,8 +15,9 @@ const SPAN = 62
 export interface Proxy {
   input: Input
   video: InputVideoTrack
-  /** The proxy's frame width (it decodes no bigger than this). */
+  /** The proxy's frame size (it decodes no bigger than this). */
   width: number
+  height: number
   /** The part of the original it covers, in the original's time. */
   start: number
   end: number
@@ -102,55 +104,101 @@ export function ensureProxy(m: MediaItem) {
   pump()
 }
 
-async function build(m: MediaItem, start: number, end: number) {
+/** Make a copy of [start, end] of a clip with the given short side. Runs now (callers queue it). */
+async function makeCopy(m: MediaItem, start: number, end: number, short: number, onProgress: (p: number) => void): Promise<Proxy> {
   const res = resource(m.id)
-  if (!res) {
-    states.delete(m.id)
-    return
-  }
-  states.set(m.id, { status: 'building', progress: 0 })
-  emit()
-  // Its own input on the original file, so the conversion never competes with the preview's reads.
+  if (!res) throw new Error('media gone')
+  // Its own input on the original file, so the conversion never competes with other reads.
   const input = new Input({ source: new BlobSource(res.blob), formats: ALL_FORMATS })
   try {
     const target = new BufferTarget()
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
     const landscape = m.width >= m.height
+    // About 5 bits per pixel-second of the copy's frame area: light for 360p, solid for 720p+.
+    const bitrate = Math.round(Math.max(700_000, Math.min(12_000_000, ((short * short * 16) / 9) * 30 * 0.12)))
     const conv = await Conversion.init({
       input,
       output,
       trim: { start, end },
-      video: { ...(landscape ? { height: SHORT_SIDE } : { width: SHORT_SIDE }), codec: 'avc', bitrate: 700_000, keyFrameInterval: 1, frameRate: 30 },
+      video: { ...(landscape ? { height: short } : { width: short }), codec: 'avc', bitrate, keyFrameInterval: 1, frameRate: 30 },
       audio: { discard: true },
     })
-    if (!conv.isValid) throw new Error('proxy conversion not possible')
-    // Report progress in whole percents (the panel's ring follows it).
+    if (!conv.isValid) throw new Error('copy conversion not possible')
     let shown = 0
     conv.onProgress = (p) => {
       const pct = Math.floor(p * 100)
       if (pct === shown) return
       shown = pct
-      states.set(m.id, { status: 'building', progress: p })
-      emit()
+      onProgress(p)
     }
     await conv.execute()
     const pin = new Input({ source: new BlobSource(new Blob([target.buffer!], { type: 'video/mp4' })), formats: ALL_FORMATS })
     const video = await pin.getPrimaryVideoTrack()
-    if (!video || !(await video.canDecode())) throw new Error('proxy unreadable')
-    const old = states.get(m.id)
-    if (old?.status === 'ready') old.proxy.input.dispose()
-    // Line the proxy's clock up with the original: its first frame is the original's first frame at or after `start`.
+    if (!video || !(await video.canDecode())) throw new Error('copy unreadable')
+    // Line the copy's clock up with the original: its first frame is the original's first frame at or after `start`.
     const first = await video.getFirstTimestamp()
     const shift = first < start - 0.5 ? start - first : 0
-    states.set(m.id, { status: 'ready', proxy: { input: pin, video, width: video.displayWidth, start, end, shift } })
+    return { input: pin, video, width: video.displayWidth, height: video.displayHeight, start, end, shift }
+  } finally {
+    input.dispose()
+  }
+}
+
+async function build(m: MediaItem, start: number, end: number) {
+  if (!resource(m.id)) {
+    states.delete(m.id)
+    return
+  }
+  states.set(m.id, { status: 'building', progress: 0 })
+  emit()
+  try {
+    const proxy = await makeCopy(m, start, end, SHORT_SIDE, (progress) => {
+      states.set(m.id, { status: 'building', progress })
+      emit()
+    })
+    const old = states.get(m.id)
+    if (old?.status === 'ready') old.proxy.input.dispose()
+    states.set(m.id, { status: 'ready', proxy })
   } catch (err) {
     console.warn('preview proxy failed; the preview uses the original', err)
     states.set(m.id, { status: 'failed' })
   } finally {
-    input.dispose()
     emit()
   }
 }
+
+/** Run a job through the same pool as the preview copies (so the phone isn't asked for too much at once). */
+function pooled<T>(job: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    waiting.push(() => job().then(resolve, reject))
+    pump()
+  })
+}
+
+/** Resolves once a clip's preview copy is no longer waiting or being made. */
+export function whenSettled(id: string): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      const st = states.get(id)?.status
+      if (st !== 'queued' && st !== 'building') {
+        off()
+        resolve()
+      }
+    }
+    const off = onProxies(check)
+    check()
+  })
+}
+
+/** A copy made just for an export, at the size a panel needs; dispose its input when done. */
+export function makeExportCopy(m: MediaItem, short: number, onProgress: (p: number) => void): Promise<Proxy> {
+  const start = m.trimStart
+  const end = Math.min(m.duration, m.trimStart + SPAN * (m.speed || 1))
+  return pooled(() => makeCopy(m, start, end, short, onProgress))
+}
+
+/** A copy's short side. */
+export const shortOf = (p: Proxy) => Math.min(p.width, p.height)
 
 export function dropProxy(id: string) {
   const s = states.get(id)

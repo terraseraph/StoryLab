@@ -1,10 +1,38 @@
 import { isIdentity, LookRenderer } from './looks'
 import { animFrame, decodeWidth, resource, VideoStream } from './media'
 import { ensureProxy, proxyFor, proxyState } from './proxies'
+import type { InputVideoTrack } from 'mediabunny'
 import { floatingIds, NO_LOOK, type Look, type MediaItem, type Project } from './model'
 import { mediaBox, slotRects, type Frame } from './render'
 
 /** Panels follow the story look unless they have their own; floating stickers only use their own. */
+/** A track to decode a clip from instead of its original (an export copy or a preview copy). */
+export interface Source {
+  track: InputVideoTrack
+  /** Subtract from clip time to get the track's time. */
+  shift: number
+  /** The track's frame width: decoding never goes above it. */
+  width: number
+}
+
+/** Every clip on screen and the box it fills (panels, then visible floating media). */
+export function visibleClips(p: Project, W: number, H: number): [MediaItem, number[]][] {
+  const clips: [MediaItem, number[]][] = []
+  const rects = slotRects(p, W, H)
+  p.order.forEach((id, i) => {
+    const m = p.items.find((it) => it.id === id)
+    if (m && rects[i]) clips.push([m, rects[i]])
+  })
+  for (const l of p.layers) {
+    if (l.type !== 'media' || l.hidden) continue
+    const m = p.items.find((it) => it.id === l.itemId)
+    if (!m) continue
+    const { hw, hh } = mediaBox(l, m, W)
+    clips.push([{ ...m, zoom: 1, fit: 'cover' }, [0, 0, hw * 2, hh * 2]])
+  }
+  return clips
+}
+
 export const lookFor = (p: Project, m: MediaItem): Look => m.look ?? (floatingIds(p).includes(m.id) ? NO_LOOK : p.look)
 
 /**
@@ -23,22 +51,9 @@ export class Compositor {
    * `budget` caps the decoded pixels per frame across every visible clip: the more clips, the smaller each one
    * decodes. Previews set it; the export doesn't (every clip at full size).
    */
-  sync(p: Project, W: number, H: number, scale: number, budget = Infinity) {
+  sync(p: Project, W: number, H: number, scale: number, budget = Infinity, sources?: Map<string, Source>) {
     const keep = new Set<string>()
-    // Every visible clip and the box it fills.
-    const clips: [MediaItem, number[]][] = []
-    const rects = slotRects(p, W, H)
-    p.order.forEach((id, i) => {
-      const m = p.items.find((it) => it.id === id)
-      if (m && rects[i]) clips.push([m, rects[i]])
-    })
-    for (const l of p.layers) {
-      if (l.type !== 'media' || l.hidden) continue
-      const m = p.items.find((it) => it.id === l.itemId)
-      if (!m) continue
-      const { hw, hh } = mediaBox(l, m, W)
-      clips.push([{ ...m, zoom: 1, fit: 'cover' }, [0, 0, hw * 2, hh * 2]])
-    }
+    const clips = visibleClips(p, W, H)
     // Shrink everyone evenly until the total fits the budget.
     const videos = clips.filter(([m]) => m.kind === 'video' && resource(m.id)?.video)
     const pixels = videos.reduce((sum, [m, r]) => {
@@ -57,7 +72,12 @@ export class Compositor {
       let track = res.video
       let w = decodeWidth(m, rect, scale * fit)
       let shift = 0
-      if (preview) {
+      const given = sources?.get(m.id)
+      if (given) {
+        track = given.track
+        w = Math.min(w, given.width)
+        shift = given.shift
+      } else if (preview) {
         ensureProxy(m)
         const proxy = proxyFor(m)
         if (proxy) {

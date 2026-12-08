@@ -61,7 +61,28 @@ const ALL: Layout[] = [
   { id: 'grid3x3', name: 'Grid', rects: grid(3, 3) },
   { id: 'centre3x3', name: 'Featured centre', rects: [[1 / 3, 1 / 3, 1 / 3, 1 / 3], ...grid(3, 3).filter((_, i) => i !== 4)] },
   ...comics(),
+  ...bigGrids(),
 ]
+
+/** 10–16 items: even rows (3 across, 4 across) and a 'big top' over a grid. */
+function bigGrids(): Layout[] {
+  const rowsOf = (n: number, across: number): Rect[] => {
+    const rows = Math.ceil(n / across)
+    const base = Math.floor(n / rows)
+    const extra = n % rows
+    const out: Rect[] = []
+    for (let r = 0; r < rows; r++) out.push(...row(r / rows, 1 / rows, base + (r < extra ? 1 : 0)))
+    return out
+  }
+  const out: Layout[] = []
+  for (let n = 10; n <= 16; n++) {
+    out.push({ id: `grid3-${n}`, name: 'Grid', rects: rowsOf(n, 3) })
+    out.push({ id: `grid4-${n}`, name: 'Wide grid', rects: rowsOf(n, 4) })
+    const rest = rowsOf(n - 1, 4).map(([x, y, w, h]) => [x, 0.34 + y * 0.66, w, h * 0.66] as Rect)
+    out.push({ id: `top1-${n - 1}`, name: 'Big top', rects: [[0, 0, 1, 0.34], ...rest] })
+  }
+  return out
+}
 
 /** Comic and manga pages: slanted cuts. Slots are numbered in reading order. */
 function comics(): Layout[] {

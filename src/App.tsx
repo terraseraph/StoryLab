@@ -29,7 +29,7 @@ import { layoutById } from './layouts'
 import { LayoutPicker } from './LayoutPicker'
 import { HUE, MenuStack, type Level, type ToolDef } from './MenuStack'
 import { canDecodeVideo, importFile, INSECURE_MSG, release } from './media'
-import { emptyProject, hasMotion, outputMode, type Layer, type MediaItem, type Project } from './model'
+import { emptyProject, hasMotion, MAX_ITEMS, outputMode, type Layer, type MediaItem, type Project } from './model'
 import { ColorSheet, CropSheet, FiltersSheet, SoundSheet, SpeedSheet, StyleSheet } from './Panels'
 import { ModeToggle, PlayControl, Timeline } from './Playback'
 import { Player } from './player'
@@ -127,10 +127,10 @@ export function App() {
     if (!files.length) return []
     const room = roomLeft(project)
     if (room <= 0) {
-      say('A story holds up to 9 photos, videos and colours.')
+      say(`A story holds up to ${MAX_ITEMS} photos, videos and colours.`)
       return []
     }
-    if (files.length > room) say(`Added the first ${room}: a story holds up to 9.`)
+    if (files.length > room) say(`Added the first ${room}: a story holds up to ${MAX_ITEMS}.`)
     const out: MediaItem[] = []
     const failed: string[] = []
     for (const [i, f] of files.slice(0, room).entries()) {
