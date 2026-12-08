@@ -9,8 +9,8 @@ import type { MediaItem } from './model'
 import { getSettings, subscribeSettings } from './settings'
 
 const SHORT_SIDE = 360
-/** A proxy covers up to this much of the clip (at its speed): stories are at most a minute. */
-const SPAN = 62
+/** A proxy covers this much of the clip from its trim start (at its speed): the longest a story can be, plus a little. */
+const span = () => getSettings().maxLength + 2
 
 export interface Proxy {
   input: Input
@@ -57,7 +57,11 @@ function pump() {
     })
   }
 }
-subscribeSettings(pump)
+subscribeSettings(() => {
+  pump()
+  // A longer story length may need longer copies: let previews re-check.
+  emit()
+})
 
 /** Proxy counts for the stats overlay. */
 export function proxyCounts() {
@@ -76,7 +80,7 @@ export function proxyFor(m: MediaItem): Proxy | null {
   const s = states.get(m.id)
   if (s?.status !== 'ready') return null
   const { start, end } = s.proxy
-  const used = Math.min(m.trimEnd, m.trimStart + SPAN * (m.speed || 1))
+  const used = Math.min(m.trimEnd, m.trimStart + span() * (m.speed || 1))
   return m.trimStart >= start - 0.05 && used <= end + 0.05 ? s.proxy : null
 }
 
@@ -108,7 +112,7 @@ export function ensureProxy(m: MediaItem) {
   if (s && s.status !== 'failed' && (s.status !== 'ready' || proxyFor(m))) return
   if (s?.status === 'failed') return
   const start = m.trimStart
-  const end = Math.min(m.duration, m.trimStart + SPAN * (m.speed || 1))
+  const end = Math.min(m.duration, m.trimStart + span() * (m.speed || 1))
   states.set(m.id, { status: 'queued' })
   emit()
   waiting.push({ run: () => build(m, start, end).catch(() => undefined) })

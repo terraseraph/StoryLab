@@ -9,13 +9,18 @@ export interface Settings {
   parallel: 1 | 2 | 3
   /** Preview decode budget. */
   quality: PreviewQuality
+  /** Longest story, in seconds: clips are only ever decoded (and copied) this far past their trim start. */
+  maxLength: MaxLength
 }
+
+export type MaxLength = 15 | 30 | 60 | 90
+export const MAX_LENGTHS: MaxLength[] = [15, 30, 60, 90]
 
 /** Decoded pixels per preview frame for each quality. */
 export const BUDGETS: Record<PreviewQuality, number> = { saver: 600_000, balanced: 1_200_000, sharp: 2_400_000 }
 
 const KEY = 'storylab.settings'
-const DEFAULTS: Settings = { stats: false, parallel: 2, quality: 'balanced' }
+const DEFAULTS: Settings = { stats: false, parallel: 2, quality: 'balanced', maxLength: 60 }
 
 let current: Settings = (() => {
   try {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Seg, Switch } from './Panels'
 import type { Player } from './player'
 import { proxyCounts } from './proxies'
-import { BUDGETS, getSettings, setSettings, type PreviewQuality } from './settings'
+import { BUDGETS, MAX_LENGTHS, getSettings, setSettings, type PreviewQuality } from './settings'
 import { Sheet } from './Sheets'
 
 const mb = (b: number) => `${Math.round(b / 1e6)} MB`
@@ -97,6 +97,17 @@ export function MoreSheet({ onClose, settings }: { onClose: () => void; settings
         ))}
       </div>
       <p className="hint">More is faster to get going but works the phone harder. 2 suits most phones.</p>
+      <p className="sub">Longest story</p>
+      <div className="chips">
+        {MAX_LENGTHS.map((n) => (
+          <Seg key={n} on={settings.maxLength === n} onClick={() => setSettings({ maxLength: n })} group="maxlen">
+            {n}s
+          </Seg>
+        ))}
+      </div>
+      <p className="hint">
+        Each video is only decoded for this long from where its trim starts, so a long clip never costs more than this. Shorter is quicker to prepare and lighter on memory. Moving a clip's trim start later decodes the new part again.
+      </p>
     </Sheet>
   )
 }

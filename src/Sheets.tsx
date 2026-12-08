@@ -7,7 +7,7 @@ import { canShareFiles, ExportCancelled, exportStill, exportStory, outputSize, s
 import { Icon } from './icons'
 import { layoutsFor } from './layouts'
 import { resource } from './media'
-import { ASPECTS, autoDuration, storyDuration, type Aspect, type MediaItem, type Project, type TextLayer } from './model'
+import { ASPECTS, autoDuration, maxLength, storyDuration, type Aspect, type MediaItem, type Project, type TextLayer } from './model'
 import type { Player } from './player'
 import { drawStory, type Frame } from './render'
 import { ANIMS } from './stickers'
@@ -140,7 +140,7 @@ export function LengthControl({ project, onLive, onChange, onBegin, onEnd, part 
         {part === 'chips' && custom && (
           <button className="chip on">{d.toFixed(1)}s</button>
         )}
-        {LENGTHS.map((s) => (
+        {LENGTHS.filter((s) => s < maxLength()).map((s) => (
           <motion.button whileTap={{ scale: 0.92 }} key={s} className={`chip ${project.duration === s ? 'on' : ''}`} onClick={() => onChange({ ...project, duration: s })}>
             {s}s
           </motion.button>
@@ -151,7 +151,7 @@ export function LengthControl({ project, onLive, onChange, onBegin, onEnd, part 
         <input
           type="range"
           min={1}
-          max={60}
+          max={maxLength()}
           step={0.5}
           value={d}
           aria-label="Story length"

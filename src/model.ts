@@ -1,3 +1,4 @@
+import { getSettings } from './settings'
 // The project document: everything needed to redraw or re-export a story. Media bytes live separately (media.ts).
 import type { Node } from './split'
 
@@ -217,16 +218,17 @@ export const turned = (m: Pick<MediaItem, 'width' | 'height' | 'rotate'>) =>
 export const clipLength = (m: MediaItem) => Math.max(0.1, (m.trimEnd - m.trimStart) / (m.speed || 1))
 
 /** Auto stops at a minute (the longest a story usually runs); set a length to go longer. */
-export const AUTO_MAX = 60
+/** The longest a story can be (a device setting, 60 s unless changed). */
+export const maxLength = () => getSettings().maxLength
 
 /** What the length would be on Auto: the longest trimmed clip (up to a minute), or 5 s with no video. */
 export function autoDuration(p: Project): number {
   const vids = p.items.filter((m) => m.kind === 'video')
   if (!vids.length) return 5
-  return Math.min(AUTO_MAX, Math.max(...vids.map(clipLength)))
+  return Math.min(maxLength(), Math.max(...vids.map(clipLength)))
 }
 
-export const storyDuration = (p: Project) => p.duration ?? autoDuration(p)
+export const storyDuration = (p: Project) => Math.min(maxLength(), p.duration ?? autoDuration(p))
 
 export const itemById = (p: Project, id: string) => p.items.find((m) => m.id === id)
 
