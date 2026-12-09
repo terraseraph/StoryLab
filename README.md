@@ -1,171 +1,190 @@
-# StoryLab
+<p align="center">
+  <img src="public/pwa-192x192.png" alt="" width="84">
+</p>
 
-**Photos and videos in, one story video out.** A phone-first web app (PWA) for making collage videos and
-Story-style edits, rendered to MP4 on the device and handed straight to the share sheet.
+<h1 align="center">StoryLab</h1>
 
-**Live:** https://storylab.terraseraph.net (open it on your phone, then *Add to Home Screen*).
+<p align="center">
+  <b>ShotDrop shoots, ShotLab develops, StoryLab tells the story.</b><br>
+  Photos and videos in, one story video out. Made on your phone, rendered on your phone.
+</p>
 
-It's the last step of the ShotDrop → ShotLab → StoryLab workflow, and it works on its own with the camera roll.
-The feel it aims for: the grid-collage video makers, the speed of an Instagram Story editor, and Canva's
-"pick a layout, it just looks right". The look, icons and layouts are StoryLab's own.
+<h3 align="center"><a href="https://storylab.terraseraph.net/">Open StoryLab on your phone</a></h3>
 
-## What it does today
+<p align="center">
+  <a href="docs/media/walkthrough.mp4">Watch the walkthrough</a> &nbsp;·&nbsp;
+  <a href="docs/media/story-adelaide.mp4">A grid story it made</a> &nbsp;·&nbsp;
+  <a href="docs/media/story-comic.mp4">A comic page it made</a>
+</p>
 
-### Actions, by priority
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-f5a524" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/PWA-install%20on%20any%20phone-2f81f7" alt="Installable PWA">
+  <img src="https://img.shields.io/badge/export-MP4%20·%20JPEG%20·%20PNG-555" alt="Exports MP4, JPEG and PNG">
+  <img src="https://img.shields.io/badge/uploads-none-555" alt="Nothing is uploaded">
+</p>
 
-| Tier | Where | Actions |
-| --- | --- | --- |
-| **Primary** | Always one tap | Add photos & videos · Choose a layout · Play · Export & share |
-| **Secondary** | Bottom dock | Add · Layout · Filters · Text · Style · Sound, plus Layers, Undo and Redo at the top |
-| **Contextual** | Tap something on the story | Panel: Crop · Filter · Trim · Loop · Sound · Caption · Pop out · Replace · Remove. Floating layer: Adjust · Filter · Into layout · Duplicate · To front. Text: Edit · Adjust · Duplicate · To front · Delete |
-| **Tertiary** | Inside the panels | Canvas shape, spacing, corners, border, frame presets, filter strength and adjustments, zoom and position, trim handles, volumes, fades, ducking, story length |
+<p align="center">
+  <a href="docs/media/walkthrough.mp4"><img src="docs/media/walkthrough.gif" alt="StoryLab on a phone: adding four clips and a photo, the layout picker with the Comic frame style, switching to the Action and then the Manga layout, trying the Pop and Comic looks, typing a title, adding a GO! shout bubble, and exporting a video" width="300"></a>
+  &nbsp;&nbsp;
+  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A story StoryLab exported: a 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="270"></a>
+  &nbsp;&nbsp;
+  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="A comic page StoryLab exported: four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="270"></a>
+</p>
 
-### The stacked menu
+> **Pick your clips, tap a layout, hit Export.** StoryLab finds a layout that fits what you picked, plays it straight
+> away, and renders the MP4 on your phone. Add a title, a sticker or a look if you want; skip them if you don't.
 
-The bottom menu is a stack of levels: **Whole story → the thing you selected → a panel**. The level you're in is the
-front row. The levels you came from lift behind it as slim frosted strips, each in its own colour, with the tool you
-tapped kept lit (so after tapping Layout, the Whole story strip shows Layout lit). Tap a strip to go back to that
-level. Strips rise over the bottom of the story instead of pushing it up. Past two strips, older levels fold into a
-breadcrumb pill. Colours: amber for the story, blue for panels, pink for layers and text, purple for filters, green
-for style, teal for sound. Tools that open another level have a dot.
+The last step of the ShotDrop → ShotLab → StoryLab workflow, and it works on its own with the camera roll. It sits
+somewhere between a grid-collage video maker, an Instagram Story editor and Canva's "pick a layout and it just looks
+right". The look, icons and layouts are StoryLab's own. Everything runs on the device: nothing is uploaded.
 
-### Features
+## Features
 
 | | |
-| --- | --- |
-| **Start** | Pick up to 16 photos, videos and GIFs (JPEG, PNG, WebP, HEIC, GIF, MP4, MOV, WebM) from your gallery, or from **Files** (the system file picker: Drive, Downloads, other cloud apps), or start with a blank canvas. The Add panel remembers Gallery or Files. |
-| **Choose a layout** | Right after import: big swipeable previews made from your media, with the suggested layout first and the one in the middle playing live. The layouts (regular, comic and manga) fit 1–16 items, on any of seven canvas shapes: 9:16, 4:5, 3:4, 1:1, 4:3, 16:9 and 21:9. A chip on the story shows the current layout and reopens the picker. A Style row tries the frame presets (Clean, Comic, Gallery, Soft, Sticker) on every preview at once. Below that, your media as thumbnails: tap one to switch it between *in the layout* and *on top* (floating); the layouts update to match. |
-| **Dividers** | Every layout that tiles the story is a tree of cuts, so each divider moves on its own: drag its handle to resize the panels either side, tap it and drag its ends to tilt it, double-tap to straighten. Works in Choose a layout (on the live preview) and in the editor (on the selected panel, or everywhere while Layout is open). |
-| **Comic & manga pages** | Slanted-panel layouts for 2–6 items (Slash, Lean, Comic, Manga, Action). Panels are real polygons: the spacing between them stays even along the slant, corners round, borders follow the edges, and taps and the selection ring follow the shape. |
-| **Arrange** | Drag inside a panel to reframe it, pinch (or scroll) to zoom, hold a panel and drag it onto another to swap. |
-| **Floating layers** | Photos, animated GIFs, videos and colour blocks on top of the layout, like text: drag, pinch to resize, twist to rotate, with opacity. *Pop out* turns a panel into a floating layer, and *Into layout* puts it back. |
-| **Layers list** | Everything in the story, top to bottom: tap to select something that's covered, drag to reorder, hide, lock or delete. Panels and the background are listed too. |
-| **Colour** | Solid and gradient colour panels, colour blocks, and gradient backgrounds. No media needed. |
-| **Adjust like ShotLab** | With Filters, Style or Adjust open, the story is the slider. Slide sideways to change the value, up or down to switch setting, with a haptic tick each step and a firm one at zero. Tap the story to hide the controls. The panel shows one setting at a time with a big thumb slider. |
-| **Crop & position** | Per panel: Fill or Fit, zoom 100–600 %, left/right and up/down, rotate 90°, flip, reset. |
-| **Filters** | 9 looks (Warm, Cool, Punch, Faded, Vintage, Mono, Noir, Comic, Pop) with strength, plus brightness, contrast, saturation and warmth. For the whole story or one item. Previews use your own media. Text and frames are never filtered. |
-| **Text** | Seven fonts (Bold, Poster, Serif, Hand, Round, Typewriter, Mono), seven styles (Plain, Label, Blocks, Outline, Neon, Shadow, Gradient), alignment and ten colours. Drag, pinch, twist; snaps to the centre lines and to level. *Caption* drops a label inside the selected panel. |
-| **Animation** | Text and stickers can Pop, Fade, Slide up or Typewriter in (replayed each time the story starts), or keep Wiggling, Pulsing or Bouncing. Rendered into the export. |
-| **Stickers** | Emoji, original icons (heart, star, sparkle, burst, bolt, flame, crown, pin, music, sun, moon, arrow…), tags (location, mention, hashtag, song, time) and comic bubbles (speech, thought, shout) with your words. |
-| **Style** | Frame presets previewed on your story (Clean, Comic, Gallery, Soft, Sticker), colour or gradient background, spacing, corners, panel border width and colour. |
-| **Length** | Auto (the longest clip, up to the Longest story setting: 15 s unless changed in More, remembered on the device) or any length up to it: tap the time next to the scrubber, or set it on the export screen. Shorter clips hold their last frame or loop. |
-| **Sound mix** | Mix any clips' sound, each with its own switch and volume, plus a music track (start point, volume, fades, loops under longer stories) and a recorded voiceover with automatic ducking. Level meters show what's playing; every clip with sound has a badge on the story that dances while it's heard (tap it to mute). Videos loop with their sound by default. |
-| **Speed** | Per clip, 0.25× to 3×; picture and sound together. |
-| **Playback** | Autoplays when you open the editor. Play and the time live in the top bar; tap the time to drop down a timeline with a big scrubber and the story length. A thin Stories-style line along the top of the story shows progress and can be dragged. |
-| **Motion** | Springy sheets, toolbars, selection ring, toasts, layout carousel and layer list (Motion for React), respecting the system's reduced-motion setting. |
-| **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
-| **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |
-| **Photo or video** | A switch in the top bar. Auto makes a photo while everything is still and a video once anything moves or makes sound (a video, GIF, animated text or sticker, music, voiceover). In photo mode the story holds still and the time pill picks the frame the photo is taken from. |
-| **More** | Stats for nerds (frame time, fps, dropped frames, heap used / total / max, decoders and decoded pixels against the budget, preview copies, canvas, audio, storage, device), Preview quality (Saver / Balanced / Sharp decode budget) how many preview copies are made at once (1–3), Longest story, and the Playback lab: originals playing live (Auto or
-0–6), back off when frames drop, catch-up frames per second, copy size and frame rate, decoder for copies (Auto,
-Hardware, Software), and *Test this phone* (how many 1080p videos it decodes at once, and which hardware/software
-decoders it has). Only settings you change are remembered on the device. |
-| **Export & share** | Video (MP4, H.264 at 30 fps, AAC sound) or a Photo (JPEG or PNG of any moment you pick), at 1080p or 720p, with progress and Cancel. Length sits on one line; quality, exact length, format and sources are under *Advanced*. Tap back (or *Keep editing*) and the export carries on: the Export button shows its % and then *Ready*. Then the share sheet (Instagram, TikTok, Messages…) where supported, and *Save video* everywhere. |
+|---|---|
+| **Layouts** | Up to 16 photos, videos and GIFs. Grids, big-top, picture-in-picture, and slanted **comic and manga pages**, on seven canvas shapes (9:16 to 21:9). Drag any divider to resize, drag its ends to tilt it. |
+| **Live previews** | The layout picker plays your own clips in every suggestion. The editor autoplays and loops like a story. |
+| **Text & stickers** | Seven fonts, seven styles (Neon, Outline, Blocks, Gradient…), emoji, original icons, tags and comic bubbles, with Pop, Fade, Slide, Typewriter, Wiggle, Pulse and Bounce animations. |
+| **Looks** | Warm, Cool, Punch, Faded, Vintage, Mono, Noir, Comic and Pop, for the whole story or one panel, plus brightness, contrast, saturation and warmth. Slide on the story to adjust. |
+| **Sound** | Mix any clip's sound, add music with fades, record a voiceover that ducks the rest. Per-clip speed from 0.25× to 3×. |
+| **Layers** | Photos, GIFs, videos and colour blocks floating on top; a layers list to grab anything that's covered. |
+| **Export** | MP4 (H.264, AAC) at 1080p or 720p, or a JPEG/PNG of any moment. Straight to the share sheet. Keeps going in the background while you carry on editing. |
+| **Lots of video** | Up to 16 clips at once without running the phone out of decoders: light preview copies, live originals while they're made, and catch-up frames. See [how video decoding works](#how-video-decoding-works). |
+
+## See it
+
+### Pick, then play
+
+Pick your media and StoryLab suggests a layout made from it, already playing. Swipe for more, try a frame style on
+every card at once, and switch any item between *in the layout* and *on top*.
+
+| | | |
+|---|---|---|
+| <img src="docs/media/phone-01-home.png" alt="The home screen: Add photos & videos, Files, and Start with a blank canvas" width="260"> | <img src="docs/media/phone-02-picker.png" alt="Choose a layout: the suggested 3×3 grid of your own clips, canvas shapes along the top, frame styles and your media below" width="260"> | <img src="docs/media/phone-03-editor.png" alt="The editor: the grid playing with a pink neon title, a #weekend tag and a sparkle sticker" width="260"> |
+
+### Make it yours
+
+The menu is a stack: **Whole story → the panel you tapped → its tools.** The levels you came from lift behind as
+coloured strips with the tool you tapped still lit, so you always know whether you're editing one panel or the whole story.
+
+| | | |
+|---|---|---|
+| <img src="docs/media/phone-04-panel.png" alt="A panel selected: its ring and divider handles, and the panel's tools (Crop, Filter, Trim, Speed, Loops) in blue" width="260"> | <img src="docs/media/phone-05-filter.png" alt="The panel's filter, with the Whole story and Panel 6 strips stacked behind it" width="260"> | <img src="docs/media/phone-06-text.png" alt="The text editor: Poster font, Neon style, pink, with fonts, animations, styles and colours" width="260"> |
+| <img src="docs/media/phone-07-stickers.png" alt="Stickers: tags for a place, a mention, a hashtag, a song and the time" width="260"> | <img src="docs/media/phone-10-style.png" alt="Style: frame presets previewed on the story, background colours and gradients, spacing, corners and border" width="260"> | <img src="docs/media/phone-09-layers.png" alt="Layers: the sticker, tag and title on top, then the layout panels, each with show, lock and delete" width="260"> |
+
+### Comic and manga pages
+
+Slanted panels are real shapes: the gaps stay even along the slant, corners round, borders follow the edges, and
+tapping and the selection ring follow the shape. Add the Comic look and a couple of bubbles and it reads like a page.
+
+| | | |
+|---|---|---|
+| <img src="docs/media/phone-11-layouts.png" alt="The Layout panel with four layouts for four items: Reaction, Comic, Manga (selected) and Action" width="260"> | <img src="docs/media/phone-12-comic-look.png" alt="The Comic look on the whole story, at full strength" width="260"> | <img src="docs/media/phone-13-comic.png" alt="The finished page: four slanted panels, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="260"> |
+
+### Export and share
+
+Video or photo. Length sits on one line and the rest is under *Advanced*. Tap *Keep editing* and the export carries
+on: the Export button counts up and then says *Ready*.
+
+| | | |
+|---|---|---|
+| <img src="docs/media/phone-14-export.png" alt="The export screen: Video or Photo, the story's length on one line, Advanced folded away and Make video" width="260"> | <img src="docs/media/phone-15-exporting.png" alt="Exporting: rendering on the device with a progress bar, Cancel and Keep editing" width="260"> | <img src="docs/media/phone-16-done.png" alt="Done: the exported video playing, 15.4 MB made in 4.7 s, with Share and Save video" width="260"> |
+
+Photo mode saves any moment of the story as a JPEG or PNG ([one it made](docs/media/story-comic.jpg)). The sound
+mix sits under **Sound**: every clip with its own switch and volume, a music track and a voiceover.
+
+| | | |
+|---|---|---|
+| <img src="docs/media/phone-17-photo.png" alt="Export as a photo: pick the frame, then Make photo" width="260"> | <img src="docs/media/phone-08-sound.png" alt="The Sound mix: each clip's sound (these clips have none), Add music and Record voiceover" width="260"> | <img src="docs/media/phone-18-preparing.png" alt="Nine clips just added, with stats for nerds on: 3 originals playing live, 6 catching up, a progress ring in each waiting panel and 'Preparing 8 videos · 3 playing live'" width="260"> |
+
+## How video decoding works
+
+Phone video is 1080p to 4K, and a phone has only a handful of hardware video decoders and a few gigabytes of memory to
+share with everything else. Nine full-size clips playing at once is far more than it can take, even if each one is
+shown the size of a stamp. StoryLab gets around that in layers:
+
+1. **Decode for the panel, not the file.** A clip is never drawn bigger than its panel, so it's never decoded bigger
+   either (`decodeWidth` in `src/media.ts`). All the clips on screen share a pixel budget per frame (about 1.2 MP in
+   the editor; *Preview quality* in More changes it), so the more clips there are, the smaller each one is decoded.
+2. **Light preview copies.** Straight after import, each big video gets a small copy made in the background: 360 px
+   on its short side, low bitrate, a keyframe every second, and only as long as the *Longest story* setting (15 s by
+   default) from its trim start (`src/proxies.ts`). Two are made at a time (one at a time while originals are playing
+   live). Once a clip's copy is ready the preview plays the copy, which costs almost nothing.
+3. **Live originals while copies are made.** Waiting for copies would feel broken, so the biggest panels play the
+   original straight away, up to a limit counted in 1080p videos (a 4K clip counts as 4; `src/live.ts`). *Auto*
+   starts from *Test this phone* or the phone's memory, and **backs off** by one when frames start dropping, then
+   creeps back after ten smooth seconds. As each copy lands, its original stops and the next waiting clip takes the slot.
+4. **Catch-up frames for the rest.** Panels over the limit show a frame grabbed near the current play time, refreshed
+   about twice a second, one clip at a time, aimed ahead by however long a grab takes. A progress ring in each waiting
+   panel's corner shows how far along its copy is, and a note says *Preparing 8 videos · 3 playing live*.
+5. **Smart export sources.** The export reuses a preview copy wherever it's as sharp as its panel needs at the export
+   size (a 3×3 grid at 1080p needs 360 px, which is exactly the copy). Where it isn't: the original if only one or two
+   clips need it, otherwise a copy made at exactly the panel's size and only as long as the story. The preview lets go
+   of its decoders and pauses its copies while the export runs. *Originals* under Advanced always reads the full files.
+6. **Sound windows.** Only the part of a clip's sound the story can reach is decoded.
+
+Decoding and encoding go through [Mediabunny](https://mediabunny.dev) on top of WebCodecs, which hands the work to the
+phone's video chip. Each clip is one sequential frame stream: playing forward steps the decoder, seeking restarts it.
+
+Everything is tunable for testing on real phones in **More → Playback lab**: originals playing live (Auto or 0–6),
+back-off, catch-up frames per second, copy size and frame rate, hardware or software decoder for copies and catch-up,
+and **Test this phone**, which times how many 1080p videos the phone decodes at once and lists its hardware and
+software decoders. *Stats for nerds* overlays frame time, dropped frames, memory, decoders, live and catch-up clips
+and copy progress.
+
+<p align="center">
+  <img src="docs/media/phone-19-lab.png" alt="More → Playback lab: originals playing live (Auto · 3), back off when frames drop, catch-up frames per second" width="260">
+</p>
+
+## How it runs
+
+- **One renderer.** `src/render.ts` draws a frame of the story onto a canvas. The live preview and the export both
+  call it, so the export matches what you saw.
+- **Looks are one WebGL shader** (`src/looks.ts`), applied per panel to the already-downscaled frame, so they cost
+  little, look the same on iPhone, and never touch the text.
+- **Sound is one Web Audio graph** (`src/audio.ts`): clip sound, music and voiceover with fades and ducking. The
+  preview plays it live and the export renders the same graph offline, so what you hear is what you get.
+- **WebAssembly fills the gaps,** loaded only where needed: an AAC encoder for browsers that can't encode AAC (Safari,
+  Firefox), and a HEIC decoder for browsers that can't open HEIC photos.
+- **PWA:** installable, works offline after the first visit, and offers *New version ready · Reload* when there's an
+  update. The story autosaves on the device, with undo and redo for every edit.
 
 Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, Esc to deselect, arrows to nudge
 a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a panel or resizes a layer.
 
-## How it works
-
-- **One renderer.** `src/render.ts` draws a frame of the story onto a canvas. The live preview and the export
-  both call it, so the export matches what you saw.
-- **Downscale by slot.** A clip is never decoded bigger than the tile it fills (`decodeWidth` in `src/media.ts`).
-  In a 3×3 grid on a 1080-wide story, each clip decodes at about 360 px wide, so nine 4K clips cost roughly the same as one.
-  The preview goes further and decodes at the on-screen size. Decoders are re-chosen only when a tile needs at
-  least 2× more or less detail, so pinching doesn't thrash them.
-- **Preview proxies.** After import, each big video gets a small copy (360 px on its short side by default, low
-  bitrate, a keyframe a second, the Longest story length from its trim start) made in the background, two at a time
-  by default, one at a time while two or more originals play live (`src/proxies.ts`). Previews play the copies.
-- **Live originals and catch-up frames.** While a clip waits for its copy, the biggest panels play the original live,
-  up to a limit counted in 1080p videos (a 4K clip counts as 4; `src/live.ts`). Auto starts from *Test this phone*
-  (or the phone's memory: 8 GB → 3) and backs off one when frames drop, coming back after 10 s smooth. The other
-  waiting clips show frames grabbed near the play time, one clip at a time, aimed ahead by how long a grab takes.
-  A ring in each waiting panel's corner shows its copy's progress, and a note says "Preparing 4 videos · 3 playing live".
-- **Smart export sources.** For each clip the export uses the preview copy if it's at least as sharp as its panel
-  needs at the export size (a 3×3 grid at 1080p needs 360 px: exactly the copy), the original if only one or two clips
-  need more, and otherwise a copy made at the size the panel needs ("Preparing clips 2 of 4"). So many videos never
-  means many full-size decoders. *Originals* on the export screen always reads the full files.
-- **Sound windows.** Only the part of a clip's sound the story can reach is decoded, so long clips stay cheap.
-  Preview copies already being made are finished first (with progress); ones still waiting are skipped in favour of a
-  short export copy covering only the story's length, and preview copies pause until the export is done.
-  While exporting, the preview releases its decoders so the export can use them all.
-- **A decode budget for previews.** All the clips on screen share a pixel budget per frame (about 1.2 MP in the
-  editor, 0.35 MP in Choose a layout and the photo preview), so the more videos, the smaller each one decodes. The
-  preview canvas renders at most 2x, and Choose a layout only plays its middle card once a swipe settles. The export
-  ignores the budget and decodes every clip at full size.
-- **Decode and encode** use [Mediabunny](https://mediabunny.dev) on top of WebCodecs (hardware-accelerated on phones).
-  Each clip is one sequential frame stream (`VideoStream`): playing forward steps the decoder, and seeking restarts it.
-- **Filters are one WebGL shader** (`src/looks.ts`), applied per panel to the already-downscaled frame before it is
-  drawn. So they cost little, look the same on iPhone (where Canvas `filter` isn't reliable), and never touch the text.
-- **Sound is one Web Audio graph** (`src/audio.ts`): the clip sound, music and voiceover, with fades and ducking as gain
-  curves. The preview plays it live on an `AudioContext`, and the export renders the same graph on an `OfflineAudioContext`,
-  so what you hear is what you get.
-- **WebAssembly fills the gaps,** loaded only on devices that need it:
-  - **AAC audio**, via `@mediabunny/aac-encoder` (FFmpeg's encoder as WASM), on browsers whose WebCodecs can't encode AAC (Safari, Firefox).
-  - **HEIC photos**, via `libheif-js`, on browsers that can't decode HEIC natively. Safari decodes them itself.
-- **PWA**: installable, and works offline after the first visit (the service worker caches the app and the WASM).
-  Everything runs on the device; nothing is uploaded.
-
 ```
 src/
+  App.tsx        screens, the stacked menu's levels, top bar
   MenuStack.tsx  the stacked menu (levels, strips, breadcrumb pocket, colours)
   model.ts       project document (items, slot order, layers, sound, style, length)
-  layouts.ts     the regular and comic layouts, best-fit picking
+  layouts.ts     regular, comic and manga layouts, best-fit picking
   split.ts       panels as a tree of cuts: polygons, insets, dividers, move/tilt
-  Dividers.tsx   divider handles (editor and picker)
-  render.ts      drawStory(): shared by preview and export (fit, rotate, flip, borders, text)
-  looks.ts       filters: presets + adjustments as one WebGL shader
-  audio.ts       clip sound + music + voiceover mix (preview and export)
+  render.ts      drawStory(): shared by preview and export
   media.ts       import, HEIC fallback, decode-size rule, VideoStream
-  compositor.ts  one downscaled decoder per visible clip, looks applied
+  proxies.ts     light preview copies and export copies
+  live.ts        the live-originals limit and its back-off
+  compositor.ts  one decoder per visible clip, catch-up frames, looks applied
   player.ts      live preview loop and audio scheduling
-  export.ts      frame-by-frame MP4 encode, share and save
-  draft.ts       autosave in IndexedDB (media, music, voice)
-  Stage.tsx      canvas gestures, gutter handles, selection ring
-  AdjustSurface  the story as a slider (ShotLab-style), and the one-setting panel control
-  specs.ts       the settings that surface edits (filters, style)
+  export.ts      smart sources, frame-by-frame MP4 encode, share and save
+  probe.ts       Test this phone
+  looks.ts       filters as one WebGL shader
+  audio.ts       clip sound + music + voiceover mix
+  stickers.ts    emoji, icons, tags, bubbles, animations
+  Stage.tsx      canvas gestures, dividers, selection ring
   LayoutPicker   the Choose-a-layout step
-  LayersSheet    the layer list
-  AddSheet       what can be added
   Sheets.tsx     layout / trim / text / length / export panels
   Panels.tsx     filters / crop / colour / style / sound panels
-  App.tsx        screens and docks
+  Nerds.tsx      stats for nerds, More and the Playback lab
 ```
 
 ## Tested
 
-| Where | Result |
-| --- | --- |
-| Edge (Chromium), Windows desktop, automated | Import of 2 videos and a photo, auto layout, layout switch, text, playback, export. Output: 1080×1920 H.264, 120 frames, AAC 48 kHz, 4.0 s, in 0.9 s. Pan, long-press swap, trim, undo/redo and draft restore all pass. 9 clips: 1080p export in 1.5 s. |
-| Comic strip, automated (Edge) | Video, still and video stacked; Comic frame preset; Comic look on the story and Noir on the middle panel (Fit, rotated, 130 %); caption and title; music and a recorded voiceover. The export (1080×1920, 120 frames, stereo AAC) matches the preview. With the voiceover playing, the music is 12 dB lower and the clip sound 9 dB lower. Photos and videos keep their orientation with filters on. Music and looks survive a reload. |
-| v0.3, automated (Edge, local dev) | Import → Choose a layout (suggested first, swipe, use) → resize panels by dragging a gutter → GIF on top, resized by sliding on the story and switched to Opacity by sliding down → colour panel with a gradient → title → Layers list (hide, order) → Warm filter, strength set by sliding on the story → length 10 s → export: 1080×1920, 300 frames, AAC, with the GIF animating. Blank canvas with colour panels, a colour block and text exports and survives a reload. No page errors. |
-| Android Chrome, real phone | Next: see the device checklist |
-| iPhone Safari and installed PWA | Next: see the device checklist |
-
-### Device checklist (run on one Android and one iPhone)
-
-1. Pick 3 camera-roll videos (one iPhone HEVC HDR clip, one landscape, one portrait) and one HEIC photo. All four open.
-2. Play the preview. It is smooth, with sound from the first clip.
-3. Export at 1080p. It completes; note the time. Cancel part-way through also works.
-4. Share to Instagram Stories and to Messages. Both accept the file, and the sound is in sync.
-5. Save video. The file lands in Photos (iOS) or Downloads (Android) and plays.
-6. Swipe the app away and reopen it. *Continue your story* brings the draft back.
-7. Nine clips at 1080p: the export completes without the tab reloading.
-
-A device that fails step 1 for HEVC shows the codec name in the error message. That device then needs a WASM
-HEVC decoder, which is the next WASM module to add.
-
-## Next, in order
-
-1. **Real-device pass** using the checklist above. Fix what it finds.
-2. **Gestures pass on a real phone**: pinch and twist on layers and panels, gutter dragging, and the adjust surface with haptics.
-3. **Comic extras**: speech and thought bubbles with tails, halftone dots, slanted panel layouts.
-4. **Stickers and drawing**: emoji, shapes, arrows, freehand brush, all drawn by the shared renderer.
-5. **ShotLab `.cube` LUTs** as extra looks.
-6. **Templates**: polaroid, scrapbook and before/after splits, with borders and blurred backgrounds.
-7. **Render in a worker** (OffscreenCanvas) so the UI stays responsive during long exports.
-8. **ShotLab handoff**: send selected ShotLab exports straight into a new story.
-9. **Timeline**: clip offsets, sequencing, transitions and keyframes, built on the same project document.
+Automated in Edge (Chromium) on Windows at phone size: import, the layout picker, layouts and dividers, text, stickers,
+looks, the sound mix, layers, undo and drafts, and export. The screenshots and videos above come from those runs, using
+photos from a weekend in Adelaide (the clips are made from those photos with a slow pan or zoom). Nine clips export at
+1080p in about 2–5 s on a desktop. Real-phone testing is under way; if something stutters, please open an issue with
+what your phone's *Test this phone* says.
 
 ## Develop
 
@@ -182,4 +201,4 @@ Every push to `main` deploys to GitHub Pages through `.github/workflows/deploy.y
 ## Licences
 
 StoryLab is MIT. Bundled: Mediabunny (MPL-2.0), @mediabunny/aac-encoder (MPL-2.0; contains FFmpeg, LGPL),
-libheif-js (LGPL-3.0), React (MIT), idb-keyval (Apache-2.0).
+libheif-js (LGPL-3.0), React (MIT), Motion (MIT), idb-keyval (Apache-2.0).
