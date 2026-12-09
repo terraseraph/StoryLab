@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="t d">
+  <title id="t">Decode for the panel, not the file</title>
+  <desc id="d">A 4K frame of 8.3 megapixels shrinks into one panel of a 3 by 3 grid and is decoded at about 0.13 megapixels. All nine panels then share one pixel budget per frame.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .h { font-size: 20px; font-weight: 800; fill: #fff; }
+    .s { font-size: 13.5px; fill: #9a9aa6; }
+    .l { font-size: 14px; font-weight: 800; fill: #0b0b0f; }
+    .m { font-size: 13px; font-weight: 700; fill: #fff; }
+    .big { animation: big 9.0s infinite cubic-bezier(.65, 0, .35, 1); transform-box: view-box; transform-origin: 590px 40px; }
+    @keyframes big {
+      0% { transform: translate(-150px, 50px) scale(.6); opacity: 0; }
+      5%, 18% { transform: translate(-150px, 50px) scale(1); opacity: 1; }
+      33% { transform: translate(0, 0) scale(.25, .4); opacity: 1; }
+      36%, 100% { transform: translate(0, 0) scale(.25, .4); opacity: 0; }
+    }
+    .tile { opacity: 0; transform-box: fill-box; transform-origin: center; animation: tile 9.0s infinite cubic-bezier(.34, 1.56, .64, 1); }
+    @keyframes tile { 0%, 34% { opacity: 0; transform: scale(.4); } 40%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+    .seg { opacity: .15; animation: seg 9.0s infinite; }
+    @keyframes seg { 0%, 40% { opacity: .15; } 44%, 94% { opacity: 1; } 100% { opacity: .15; } }
+    .a { animation: a 9.0s infinite; } .b { animation: b 9.0s infinite; opacity: 0; }
+    @keyframes a { 0%, 28% { opacity: 1; } 33%, 100% { opacity: 0; } }
+    @keyframes b { 0%, 33% { opacity: 0; } 38%, 94% { opacity: 1; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect width="960" height="330" rx="22" fill="#0b0b0f"/>
+  <text class="h" x="36" y="48">1 · Decode for the panel, not the file</text>
+  <text class="s" x="36" y="74">A clip is never drawn bigger than its panel,</text>
+  <text class="s" x="36" y="94">so it's never decoded bigger either.</text>
+  <rect x="586" y="36" width="260" height="236" rx="12" fill="#15151c" stroke="#26262f"/>
+  <g class="big"><rect x="590" y="40" width="320" height="180" rx="10" fill="#3b82f6" stroke="#7db4ff" stroke-width="2"/><text x="750" y="140" text-anchor="middle" font-size="34" font-weight="900" fill="#0b0b0f">4K · 8.3 MP</text></g>
+  <rect class="tile" style="animation-delay:0.00s" x="590" y="40" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:0.22s" x="674" y="40" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:0.44s" x="758" y="40" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:0.66s" x="590" y="116" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:0.88s" x="674" y="116" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:1.10s" x="758" y="116" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:1.32s" x="590" y="192" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:1.54s" x="674" y="192" width="80" height="72" rx="7" fill="#3b82f6"/>
+<rect class="tile" style="animation-delay:1.76s" x="758" y="192" width="80" height="72" rx="7" fill="#3b82f6"/>
+
+  <g class="a"><text class="m" x="36" y="150">A 4K frame: 3840 × 2160</text><text class="s" x="36" y="172">8.3 megapixels, every frame</text></g>
+  <g class="b"><text class="m" x="36" y="150">In a 3 × 3 grid: about 360 px wide</text><text class="s" x="36" y="172">≈ 0.13 MP: nine 4K clips cost about one</text></g>
+  <text class="s" x="36" y="262">All panels share one budget per frame</text>
+  <text class="s" x="36" y="282">(about 1.2 MP; Preview quality changes it)</text>
+  <text class="s" x="866" y="291" font-size="12">1.2 MP</text>
+  <rect class="seg" style="animation-delay:0.00s" x="590" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:0.22s" x="618" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:0.44s" x="646" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:0.66s" x="674" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:0.88s" x="702" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:1.10s" x="730" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:1.32s" x="758" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:1.54s" x="786" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+<rect class="seg" style="animation-delay:1.76s" x="814" y="282" width="26" height="10" rx="3" fill="#3ecf8e"/>
+
+</svg>

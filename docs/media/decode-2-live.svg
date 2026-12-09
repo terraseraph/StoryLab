@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-labelledby="t d">
+  <title id="t">Live originals, catch-up frames and light copies</title>
+  <desc id="d">Nine panels. Three play their original video live, the rest show catch-up frames. Each panel's ring fills as its light copy is made; when a copy is ready the panel switches to it and the next waiting panel plays live.</desc>
+  <defs>
+    <clipPath id="cl4"><rect x="172" y="138" width="106" height="76" rx="7"/></clipPath><clipPath id="cl0"><rect x="60" y="56" width="106" height="76" rx="7"/></clipPath><clipPath id="cl1"><rect x="172" y="56" width="106" height="76" rx="7"/></clipPath><clipPath id="cl2"><rect x="284" y="56" width="106" height="76" rx="7"/></clipPath><clipPath id="cl3"><rect x="60" y="138" width="106" height="76" rx="7"/></clipPath><clipPath id="cl5"><rect x="284" y="138" width="106" height="76" rx="7"/></clipPath><clipPath id="cl6"><rect x="60" y="220" width="106" height="76" rx="7"/></clipPath><clipPath id="cl7"><rect x="172" y="220" width="106" height="76" rx="7"/></clipPath><clipPath id="cl8"><rect x="284" y="220" width="106" height="76" rx="7"/></clipPath>
+    <pattern id="st" width="24" height="36" patternUnits="userSpaceOnUse"><rect width="24" height="36" fill="#1f6b4a"/><rect width="12" height="36" fill="#3ecf8e" opacity=".55"/></pattern>
+    <pattern id="sb" width="24" height="36" patternUnits="userSpaceOnUse"><rect width="24" height="36" fill="#1d3d70"/><rect width="12" height="36" fill="#3b82f6" opacity=".6"/></pattern>
+  </defs>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .h { font-size: 20px; font-weight: 800; fill: #fff; }
+    .s { font-size: 13.5px; fill: #9a9aa6; }
+    .l { font-size: 14px; font-weight: 800; fill: #0b0b0f; }
+    .m { font-size: 13px; font-weight: 700; fill: #fff; }
+    .tag { font-size: 11.5px; font-weight: 800; }
+    .stripe { animation: run .6s linear infinite; }
+    @keyframes run { from { transform: translateX(0); } to { transform: translateX(-24px); } }
+    .flick { animation: flick 1s infinite steps(1); }
+    @keyframes flick { 0% { opacity: .55; } 50% { opacity: .3; } }
+    
+    .c4-catch { animation: c4c 13.0s infinite steps(1); }
+    @keyframes c4c { 0% { opacity: 0; } 0.00% { opacity: 0; } 100% { opacity: 0; } }
+    .c4-live { opacity: 0; animation: c4l 13.0s infinite steps(1); }
+    @keyframes c4l { 0% { opacity: 1; } 0.00% { opacity: 1; } 13.85% { opacity: 0; } 100% { opacity: 0; } }
+    .c4-copy { opacity: 0; animation: c4p 13.0s infinite; }
+    @keyframes c4p { 0%, 13.85% { opacity: 0; } 15.77%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c4-ring { animation: c4r 13.0s infinite linear; }
+    @keyframes c4r { 0%, 0.00% { stroke-dashoffset: 50.3; opacity: 1; } 13.85% { stroke-dashoffset: 0; opacity: 1; } 16.15%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c0-catch { animation: c0c 13.0s infinite steps(1); }
+    @keyframes c0c { 0% { opacity: 0; } 0.00% { opacity: 0; } 100% { opacity: 0; } }
+    .c0-live { opacity: 0; animation: c0l 13.0s infinite steps(1); }
+    @keyframes c0l { 0% { opacity: 1; } 0.00% { opacity: 1; } 21.92% { opacity: 0; } 100% { opacity: 0; } }
+    .c0-copy { opacity: 0; animation: c0p 13.0s infinite; }
+    @keyframes c0p { 0%, 21.92% { opacity: 0; } 23.85%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c0-ring { animation: c0r 13.0s infinite linear; }
+    @keyframes c0r { 0%, 6.54% { stroke-dashoffset: 50.3; opacity: 1; } 21.92% { stroke-dashoffset: 0; opacity: 1; } 24.23%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c1-catch { animation: c1c 13.0s infinite steps(1); }
+    @keyframes c1c { 0% { opacity: 0; } 0.00% { opacity: 0; } 100% { opacity: 0; } }
+    .c1-live { opacity: 0; animation: c1l 13.0s infinite steps(1); }
+    @keyframes c1l { 0% { opacity: 1; } 0.00% { opacity: 1; } 30.00% { opacity: 0; } 100% { opacity: 0; } }
+    .c1-copy { opacity: 0; animation: c1p 13.0s infinite; }
+    @keyframes c1p { 0%, 30.00% { opacity: 0; } 31.92%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c1-ring { animation: c1r 13.0s infinite linear; }
+    @keyframes c1r { 0%, 14.62% { stroke-dashoffset: 50.3; opacity: 1; } 30.00% { stroke-dashoffset: 0; opacity: 1; } 32.31%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c2-catch { animation: c2c 13.0s infinite steps(1); }
+    @keyframes c2c { 0% { opacity: 1; } 13.85% { opacity: 0; } 100% { opacity: 0; } }
+    .c2-live { opacity: 0; animation: c2l 13.0s infinite steps(1); }
+    @keyframes c2l { 0% { opacity: 0; } 13.85% { opacity: 1; } 38.08% { opacity: 0; } 100% { opacity: 0; } }
+    .c2-copy { opacity: 0; animation: c2p 13.0s infinite; }
+    @keyframes c2p { 0%, 38.08% { opacity: 0; } 40.00%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c2-ring { animation: c2r 13.0s infinite linear; }
+    @keyframes c2r { 0%, 22.69% { stroke-dashoffset: 50.3; opacity: 1; } 38.08% { stroke-dashoffset: 0; opacity: 1; } 40.38%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c3-catch { animation: c3c 13.0s infinite steps(1); }
+    @keyframes c3c { 0% { opacity: 1; } 21.92% { opacity: 0; } 100% { opacity: 0; } }
+    .c3-live { opacity: 0; animation: c3l 13.0s infinite steps(1); }
+    @keyframes c3l { 0% { opacity: 0; } 21.92% { opacity: 1; } 46.15% { opacity: 0; } 100% { opacity: 0; } }
+    .c3-copy { opacity: 0; animation: c3p 13.0s infinite; }
+    @keyframes c3p { 0%, 46.15% { opacity: 0; } 48.08%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c3-ring { animation: c3r 13.0s infinite linear; }
+    @keyframes c3r { 0%, 30.77% { stroke-dashoffset: 50.3; opacity: 1; } 46.15% { stroke-dashoffset: 0; opacity: 1; } 48.46%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c5-catch { animation: c5c 13.0s infinite steps(1); }
+    @keyframes c5c { 0% { opacity: 1; } 30.00% { opacity: 0; } 100% { opacity: 0; } }
+    .c5-live { opacity: 0; animation: c5l 13.0s infinite steps(1); }
+    @keyframes c5l { 0% { opacity: 0; } 30.00% { opacity: 1; } 54.23% { opacity: 0; } 100% { opacity: 0; } }
+    .c5-copy { opacity: 0; animation: c5p 13.0s infinite; }
+    @keyframes c5p { 0%, 54.23% { opacity: 0; } 56.15%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c5-ring { animation: c5r 13.0s infinite linear; }
+    @keyframes c5r { 0%, 38.85% { stroke-dashoffset: 50.3; opacity: 1; } 54.23% { stroke-dashoffset: 0; opacity: 1; } 56.54%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c6-catch { animation: c6c 13.0s infinite steps(1); }
+    @keyframes c6c { 0% { opacity: 1; } 38.08% { opacity: 0; } 100% { opacity: 0; } }
+    .c6-live { opacity: 0; animation: c6l 13.0s infinite steps(1); }
+    @keyframes c6l { 0% { opacity: 0; } 38.08% { opacity: 1; } 62.31% { opacity: 0; } 100% { opacity: 0; } }
+    .c6-copy { opacity: 0; animation: c6p 13.0s infinite; }
+    @keyframes c6p { 0%, 62.31% { opacity: 0; } 64.23%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c6-ring { animation: c6r 13.0s infinite linear; }
+    @keyframes c6r { 0%, 46.92% { stroke-dashoffset: 50.3; opacity: 1; } 62.31% { stroke-dashoffset: 0; opacity: 1; } 64.62%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c7-catch { animation: c7c 13.0s infinite steps(1); }
+    @keyframes c7c { 0% { opacity: 1; } 46.15% { opacity: 0; } 100% { opacity: 0; } }
+    .c7-live { opacity: 0; animation: c7l 13.0s infinite steps(1); }
+    @keyframes c7l { 0% { opacity: 0; } 46.15% { opacity: 1; } 70.38% { opacity: 0; } 100% { opacity: 0; } }
+    .c7-copy { opacity: 0; animation: c7p 13.0s infinite; }
+    @keyframes c7p { 0%, 70.38% { opacity: 0; } 72.31%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c7-ring { animation: c7r 13.0s infinite linear; }
+    @keyframes c7r { 0%, 55.00% { stroke-dashoffset: 50.3; opacity: 1; } 70.38% { stroke-dashoffset: 0; opacity: 1; } 72.69%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    .c8-catch { animation: c8c 13.0s infinite steps(1); }
+    @keyframes c8c { 0% { opacity: 1; } 54.23% { opacity: 0; } 100% { opacity: 0; } }
+    .c8-live { opacity: 0; animation: c8l 13.0s infinite steps(1); }
+    @keyframes c8l { 0% { opacity: 0; } 54.23% { opacity: 1; } 78.46% { opacity: 0; } 100% { opacity: 0; } }
+    .c8-copy { opacity: 0; animation: c8p 13.0s infinite; }
+    @keyframes c8p { 0%, 78.46% { opacity: 0; } 80.38%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .c8-ring { animation: c8r 13.0s infinite linear; }
+    @keyframes c8r { 0%, 63.08% { stroke-dashoffset: 50.3; opacity: 1; } 78.46% { stroke-dashoffset: 0; opacity: 1; } 80.77%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <rect width="960" height="340" rx="22" fill="#0b0b0f"/>
+  <rect x="46" y="42" width="358" height="266" rx="14" fill="#15151c" stroke="#26262f"/>
+  
+  <g clip-path="url(#cl4)">
+    <rect x="172" y="138" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c4-catch"><rect x="172" y="138" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="180" y="168" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="180" y="158" fill="#f2b134">catch-up</text></g>
+    <g class="c4-live"><rect x="172" y="138" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="172" y="168" width="106" height="36" fill="url(#st)"/><text class="tag" x="180" y="158" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c4-copy"><rect x="172" y="138" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="172" y="168" width="106" height="36" fill="url(#sb)"/><text class="tag" x="180" y="158" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="264" cy="152" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c4-ring" cx="264" cy="152" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 264 152)"/>
+  </g>
+  <g clip-path="url(#cl0)">
+    <rect x="60" y="56" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c0-catch"><rect x="60" y="56" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="68" y="86" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="68" y="76" fill="#f2b134">catch-up</text></g>
+    <g class="c0-live"><rect x="60" y="56" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="60" y="86" width="106" height="36" fill="url(#st)"/><text class="tag" x="68" y="76" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c0-copy"><rect x="60" y="56" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="60" y="86" width="106" height="36" fill="url(#sb)"/><text class="tag" x="68" y="76" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="152" cy="70" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c0-ring" cx="152" cy="70" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 152 70)"/>
+  </g>
+  <g clip-path="url(#cl1)">
+    <rect x="172" y="56" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c1-catch"><rect x="172" y="56" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="180" y="86" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="180" y="76" fill="#f2b134">catch-up</text></g>
+    <g class="c1-live"><rect x="172" y="56" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="172" y="86" width="106" height="36" fill="url(#st)"/><text class="tag" x="180" y="76" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c1-copy"><rect x="172" y="56" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="172" y="86" width="106" height="36" fill="url(#sb)"/><text class="tag" x="180" y="76" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="264" cy="70" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c1-ring" cx="264" cy="70" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 264 70)"/>
+  </g>
+  <g clip-path="url(#cl2)">
+    <rect x="284" y="56" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c2-catch"><rect x="284" y="56" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="292" y="86" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="292" y="76" fill="#f2b134">catch-up</text></g>
+    <g class="c2-live"><rect x="284" y="56" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="284" y="86" width="106" height="36" fill="url(#st)"/><text class="tag" x="292" y="76" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c2-copy"><rect x="284" y="56" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="284" y="86" width="106" height="36" fill="url(#sb)"/><text class="tag" x="292" y="76" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="376" cy="70" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c2-ring" cx="376" cy="70" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 376 70)"/>
+  </g>
+  <g clip-path="url(#cl3)">
+    <rect x="60" y="138" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c3-catch"><rect x="60" y="138" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="68" y="168" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="68" y="158" fill="#f2b134">catch-up</text></g>
+    <g class="c3-live"><rect x="60" y="138" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="60" y="168" width="106" height="36" fill="url(#st)"/><text class="tag" x="68" y="158" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c3-copy"><rect x="60" y="138" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="60" y="168" width="106" height="36" fill="url(#sb)"/><text class="tag" x="68" y="158" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="152" cy="152" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c3-ring" cx="152" cy="152" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 152 152)"/>
+  </g>
+  <g clip-path="url(#cl5)">
+    <rect x="284" y="138" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c5-catch"><rect x="284" y="138" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="292" y="168" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="292" y="158" fill="#f2b134">catch-up</text></g>
+    <g class="c5-live"><rect x="284" y="138" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="284" y="168" width="106" height="36" fill="url(#st)"/><text class="tag" x="292" y="158" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c5-copy"><rect x="284" y="138" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="284" y="168" width="106" height="36" fill="url(#sb)"/><text class="tag" x="292" y="158" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="376" cy="152" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c5-ring" cx="376" cy="152" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 376 152)"/>
+  </g>
+  <g clip-path="url(#cl6)">
+    <rect x="60" y="220" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c6-catch"><rect x="60" y="220" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="68" y="250" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="68" y="240" fill="#f2b134">catch-up</text></g>
+    <g class="c6-live"><rect x="60" y="220" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="60" y="250" width="106" height="36" fill="url(#st)"/><text class="tag" x="68" y="240" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c6-copy"><rect x="60" y="220" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="60" y="250" width="106" height="36" fill="url(#sb)"/><text class="tag" x="68" y="240" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="152" cy="234" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c6-ring" cx="152" cy="234" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 152 234)"/>
+  </g>
+  <g clip-path="url(#cl7)">
+    <rect x="172" y="220" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c7-catch"><rect x="172" y="220" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="180" y="250" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="180" y="240" fill="#f2b134">catch-up</text></g>
+    <g class="c7-live"><rect x="172" y="220" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="172" y="250" width="106" height="36" fill="url(#st)"/><text class="tag" x="180" y="240" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c7-copy"><rect x="172" y="220" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="172" y="250" width="106" height="36" fill="url(#sb)"/><text class="tag" x="180" y="240" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="264" cy="234" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c7-ring" cx="264" cy="234" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 264 234)"/>
+  </g>
+  <g clip-path="url(#cl8)">
+    <rect x="284" y="220" width="106" height="76" rx="7" fill="#1c1c24"/>
+    <g class="c8-catch"><rect x="284" y="220" width="106" height="76" rx="7" fill="#3a2f16"/><rect class="flick" x="292" y="250" width="58" height="36" rx="5" fill="#f2b134" opacity=".55"/><text class="tag" x="292" y="240" fill="#f2b134">catch-up</text></g>
+    <g class="c8-live"><rect x="284" y="220" width="106" height="76" rx="7" fill="#123526"/><rect class="stripe" x="284" y="250" width="106" height="36" fill="url(#st)"/><text class="tag" x="292" y="240" fill="#3ecf8e">● LIVE</text></g>
+    <g class="c8-copy"><rect x="284" y="220" width="106" height="76" rx="7" fill="#12233f"/><rect class="stripe" x="284" y="250" width="106" height="36" fill="url(#sb)"/><text class="tag" x="292" y="240" fill="#7db4ff">✓ copy</text></g>
+    <circle cx="376" cy="234" r="8" fill="none" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="c8-ring" cx="376" cy="234" r="8" fill="none" stroke="#f2b134" stroke-width="3" stroke-dasharray="50.3" stroke-dashoffset="50.3" transform="rotate(-90 376 234)"/>
+  </g>
+  <text class="h" x="450" y="64">2 · Play now, swap to light copies</text>
+  <g transform="translate(450 96)">
+    <rect width="14" height="14" rx="4" fill="#3ecf8e"/><text class="m" x="24" y="12">Live original</text>
+    <text class="s" x="24" y="32">The biggest panels play the real file right away, up to 3</text>
+    <text class="s" x="24" y="50">1080p videos at once (a 4K clip counts as 4). Backs off if frames drop.</text>
+    <rect y="72" width="14" height="14" rx="4" fill="#f2b134"/><text class="m" x="24" y="84">Catch-up frames</text>
+    <text class="s" x="24" y="104">The rest show a frame grabbed near the play time, about twice a</text>
+    <text class="s" x="24" y="122">second, one clip at a time. The ring shows its copy's progress.</text>
+    <rect y="144" width="14" height="14" rx="4" fill="#3b82f6"/><text class="m" x="24" y="156">Light copy</text>
+    <text class="s" x="24" y="176">360 px, low bitrate, a keyframe a second, only the story's length.</text>
+    <text class="s" x="24" y="194">Made two at a time. Once ready, it plays for almost nothing.</text>
+  </g>
+</svg>

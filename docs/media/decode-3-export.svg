@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="t d">
+  <title id="t">Smart export sources</title>
+  <desc id="d">For each clip the export checks what its panel needs. If the preview copy is sharp enough it is reused. If only one or two clips need more, their originals are read. Otherwise a copy is made at exactly the panel's size.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .h { font-size: 20px; font-weight: 800; fill: #fff; }
+    .s { font-size: 13.5px; fill: #9a9aa6; }
+    .l { font-size: 14px; font-weight: 800; fill: #0b0b0f; }
+    .m { font-size: 13px; font-weight: 700; fill: #fff; }
+    .dot { animation: dot 9.0s infinite cubic-bezier(.65, 0, .35, 1); }
+    @keyframes dot { 0%, 4% { transform: translateX(0); opacity: 0; } 6% { opacity: 1; } 18%, 100% { transform: translateX(74px); opacity: 0; } 17% { opacity: 1; } }
+    .dot2 { animation: dot2 9.0s infinite cubic-bezier(.65, 0, .35, 1); opacity: 0; }
+    @keyframes dot2 { 0%, 24% { transform: translateX(0); opacity: 0; } 26% { opacity: 1; } 36% { opacity: 1; } 38%, 100% { transform: translateX(66px); opacity: 0; } }
+    .res { animation: res 9.0s infinite cubic-bezier(.34, 1.56, .64, 1); transform-box: fill-box; transform-origin: left center; opacity: 0; }
+    @keyframes res { 0%, 37% { opacity: 0; transform: scale(.85); } 42%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    @media (prefers-reduced-motion: reduce) { .res { opacity: 1; } }
+  </style>
+  <rect width="960" height="330" rx="22" fill="#0b0b0f"/>
+  <text class="h" x="36" y="50">3 · Export: reuse what's sharp enough</text>
+  <text class="s" x="36" y="74">Each clip gets the cheapest source that still looks sharp in its panel at the export size.</text>
+  
+  <g>
+    <rect x="36" y="92" width="250" height="50" rx="10" fill="#15151c" stroke="#26262f"/>
+    <text class="m" x="50" y="114">3 × 3 grid panel needs 360 px</text><text class="s" x="50" y="132" font-size="12">clip 1</text>
+    <path d="M292 117 H372" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="dot" style="animation-delay:0.0s" cx="296" cy="117" r="6" fill="#3ecf8e"/>
+    <rect x="378" y="92" width="220" height="50" rx="10" fill="#15151c" stroke="#26262f"/>
+    <text class="s" x="392" y="122" font-size="13">preview copy is 360 px</text>
+    <path d="M604 117 H676" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="dot2" style="animation-delay:0.0s" cx="608" cy="117" r="6" fill="#3ecf8e"/>
+    <g class="res" style="animation-delay:0.0s"><rect x="682" y="92" width="242" height="50" rx="10" fill="#3ecf8e"/>
+    <text class="l" x="698" y="114" font-size="14">Reuse the copy</text><text class="l" x="698" y="132" style="font-size:12px;font-weight:600" opacity=".8">no extra work</text></g>
+  </g>
+  <g>
+    <rect x="36" y="162" width="250" height="50" rx="10" fill="#15151c" stroke="#26262f"/>
+    <text class="m" x="50" y="184">One big hero panel needs 1080 px</text><text class="s" x="50" y="202" font-size="12">clip 2</text>
+    <path d="M292 187 H372" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="dot" style="animation-delay:0.5s" cx="296" cy="187" r="6" fill="#f2b134"/>
+    <rect x="378" y="162" width="220" height="50" rx="10" fill="#15151c" stroke="#26262f"/>
+    <text class="s" x="392" y="192" font-size="13">only 1–2 clips need more</text>
+    <path d="M604 187 H676" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="dot2" style="animation-delay:0.5s" cx="608" cy="187" r="6" fill="#f2b134"/>
+    <g class="res" style="animation-delay:0.5s"><rect x="682" y="162" width="242" height="50" rx="10" fill="#f2b134"/>
+    <text class="l" x="698" y="184" font-size="14">Read the original</text><text class="l" x="698" y="202" style="font-size:12px;font-weight:600" opacity=".8">full size, it can cope</text></g>
+  </g>
+  <g>
+    <rect x="36" y="232" width="250" height="50" rx="10" fill="#15151c" stroke="#26262f"/>
+    <text class="m" x="50" y="254">2 × 2 grid: four panels need 540 px</text><text class="s" x="50" y="272" font-size="12">clip 3</text>
+    <path d="M292 257 H372" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="dot" style="animation-delay:1.0s" cx="296" cy="257" r="6" fill="#7db4ff"/>
+    <rect x="378" y="232" width="220" height="50" rx="10" fill="#15151c" stroke="#26262f"/>
+    <text class="s" x="392" y="262" font-size="13">too many for originals</text>
+    <path d="M604 257 H676" stroke="#2b2b35" stroke-width="3"/>
+    <circle class="dot2" style="animation-delay:1.0s" cx="608" cy="257" r="6" fill="#7db4ff"/>
+    <g class="res" style="animation-delay:1.0s"><rect x="682" y="232" width="242" height="50" rx="10" fill="#7db4ff"/>
+    <text class="l" x="698" y="254" font-size="14">Make an export copy</text><text class="l" x="698" y="272" style="font-size:12px;font-weight:600" opacity=".8">at 540 px, story length only</text></g>
+  </g>
+  <text class="s" x="36" y="314">While exporting, the preview lets go of its decoders and the preview copies wait their turn.</text>
+</svg>

@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="t d">
+  <title id="t">How a story gets made in StoryLab</title>
+  <desc id="d">Four steps that light up in turn: pick photos and videos, StoryLab lays them out, add a look, text and stickers, then export an MP4 on the phone and share it.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .h { font-size: 19px; font-weight: 800; fill: #fff; }
+    .s { font-size: 13px; fill: #9a9aa6; }
+    .n { font-size: 15px; font-weight: 800; fill: #0b0b0f; }
+    .card { fill: #15151c; stroke: #26262f; stroke-width: 1.5; }
+    /* 10 s loop; each step owns a quarter and glows while it's on. */
+    .step { animation: glow 10s infinite; transform-box: fill-box; transform-origin: center; }
+    .s2 { animation-delay: 2.5s; } .s3 { animation-delay: 5s; } .s4 { animation-delay: 7.5s; }
+    @keyframes glow {
+      0%, 25%, 100% { stroke: #26262f; }
+      3%, 22% { stroke: #f2b134; }
+    }
+    .badge { animation: badge 10s infinite; transform-box: fill-box; transform-origin: center; }
+    .b2 { animation-delay: 2.5s; } .b3 { animation-delay: 5s; } .b4 { animation-delay: 7.5s; }
+    @keyframes badge {
+      0%, 25%, 100% { transform: scale(1); }
+      3% { transform: scale(1.28); }
+      6% { transform: scale(0.94); }
+      9% { transform: scale(1); }
+    }
+    /* 1. Pick: thumbnails fly in and stack */
+    .pick { animation: pick 10s infinite cubic-bezier(.34, 1.56, .64, 1); transform-box: fill-box; transform-origin: center; }
+    .p2 { animation-delay: .15s; } .p3 { animation-delay: .3s; } .p4 { animation-delay: .45s; }
+    @keyframes pick {
+      0% { transform: translate(0, 40px) scale(.6); opacity: 0; }
+      6%, 92% { transform: none; opacity: 1; }
+      100% { transform: none; opacity: 0; }
+    }
+    /* 2. Layout: panels slide into a grid */
+    .tile { animation: tile 10s infinite cubic-bezier(.34, 1.45, .64, 1); transform-box: fill-box; transform-origin: center; opacity: 0; }
+    @keyframes tile {
+      0%, 25% { transform: scale(.3); opacity: 0; }
+      31%, 92% { transform: none; opacity: 1; }
+      100% { opacity: 0; }
+    }
+    .t2 { animation-delay: .1s; } .t3 { animation-delay: .2s; } .t4 { animation-delay: .3s; } .t5 { animation-delay: .4s; }
+    .divider { animation: divider 10s infinite ease-in-out; }
+    @keyframes divider { 0%, 34% { transform: translateX(0); } 40% { transform: translateX(8px); } 46%, 100% { transform: translateX(0); } }
+    /* 3. Style: look washes over, title pops, sticker wiggles */
+    .look { animation: look 10s infinite; opacity: 0; }
+    @keyframes look { 0%, 52% { opacity: 0; } 58%, 92% { opacity: .55; } 100% { opacity: 0; } }
+    .title { animation: title 10s infinite cubic-bezier(.34, 1.7, .64, 1); transform-box: fill-box; transform-origin: center; opacity: 0; }
+    @keyframes title { 0%, 57% { transform: scale(.2); opacity: 0; } 63%, 92% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+    .sticker { animation: sticker 10s infinite; transform-box: fill-box; transform-origin: center; opacity: 0; }
+    @keyframes sticker {
+      0%, 62% { transform: scale(0) rotate(-40deg); opacity: 0; }
+      67% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+      70%, 76%, 82%, 88% { transform: rotate(-8deg); opacity: 1; }
+      73%, 79%, 85%, 91% { transform: rotate(8deg); opacity: 1; }
+      100% { opacity: 0; }
+    }
+    /* 4. Export: progress fills, MP4 lands, share arrow lifts */
+    .bar { animation: bar 10s infinite linear; transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
+    @keyframes bar { 0%, 76% { transform: scaleX(0); } 88%, 96% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+    .mp4 { animation: mp4 10s infinite cubic-bezier(.34, 1.56, .64, 1); transform-box: fill-box; transform-origin: center; opacity: 0; }
+    @keyframes mp4 { 0%, 87% { transform: scale(.4) translateY(10px); opacity: 0; } 91%, 97% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+    .share { animation: share 10s infinite ease-in-out; }
+    @keyframes share { 0%, 90% { transform: translateY(0); } 93% { transform: translateY(-7px); } 96%, 100% { transform: translateY(0); } }
+    .flow { stroke-dasharray: 4 7; animation: flow 1s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -11; } }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .tile, .title, .sticker, .mp4, .look { opacity: 1; }
+      .look { opacity: .55; }
+      .bar { transform: scaleX(1); }
+    }
+  </style>
+  <rect width="960" height="300" rx="22" fill="#0b0b0f"/>
+
+  <!-- arrows -->
+  <g stroke="#f2b134" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <path class="flow" d="M232 150 H258"/><path class="flow" d="M466 150 H492"/><path class="flow" d="M700 150 H726"/>
+  </g>
+  <g fill="#f2b134"><path d="M258 144 l9 6 -9 6z"/><path d="M492 144 l9 6 -9 6z"/><path d="M726 144 l9 6 -9 6z"/></g>
+
+  <!-- 1 Pick -->
+  <rect class="card step" x="20" y="20" width="210" height="260" rx="18"/>
+  <circle class="badge" cx="48" cy="48" r="15" fill="#f2b134"/><text class="n" x="48" y="53" text-anchor="middle">1</text>
+  <g transform="translate(70 70)">
+    <rect class="pick" x="10" y="0" width="58" height="80" rx="8" fill="#3b82f6"/>
+    <rect class="pick p2" x="38" y="14" width="58" height="80" rx="8" fill="#ff6b9a"/>
+    <rect class="pick p3" x="66" y="4" width="58" height="80" rx="8" fill="#3ecf8e"/>
+    <g class="pick p4"><rect x="24" y="34" width="58" height="80" rx="8" fill="#f2b134"/><path d="M47 62 l16 12 -16 12z" fill="#0b0b0f"/></g>
+  </g>
+  <text class="h" x="38" y="238">Pick clips</text>
+  <text class="s" x="38" y="260">Photos, videos, GIFs. Up to 16.</text>
+
+  <!-- 2 Layout -->
+  <rect class="card step s2" x="254" y="20" width="210" height="260" rx="18"/>
+  <circle class="badge b2" cx="282" cy="48" r="15" fill="#f2b134"/><text class="n" x="282" y="53" text-anchor="middle">2</text>
+  <g transform="translate(305 66)">
+    <rect x="-4" y="-4" width="116" height="152" rx="12" fill="#22222b"/>
+    <path class="tile" d="M2 2 H56 L50 72 H2Z" fill="#3b82f6"/>
+    <path class="tile t2" d="M60 2 H106 V56 H55Z" fill="#ff6b9a"/>
+    <path class="tile t3" d="M54 60 H106 V88 H52Z" fill="#3ecf8e"/>
+    <path class="tile t4" d="M2 76 H49 L46 142 H2Z" fill="#f2b134"/>
+    <path class="tile t5" d="M51 92 H106 V142 H50Z" fill="#b58cff"/>
+    <g class="divider"><rect x="49" y="64" width="6" height="22" rx="3" fill="#fff"/></g>
+  </g>
+  <text class="h" x="272" y="238">It lays them out</text>
+  <text class="s" x="272" y="260">Grids, comic and manga pages.</text>
+
+  <!-- 3 Style -->
+  <rect class="card step s3" x="488" y="20" width="210" height="260" rx="18"/>
+  <circle class="badge b3" cx="516" cy="48" r="15" fill="#f2b134"/><text class="n" x="516" y="53" text-anchor="middle">3</text>
+  <g transform="translate(539 66)">
+    <rect x="-4" y="-4" width="116" height="152" rx="12" fill="#22222b"/>
+    <rect x="2" y="2" width="104" height="68" rx="6" fill="#3b82f6"/>
+    <rect x="2" y="74" width="50" height="68" rx="6" fill="#3ecf8e"/>
+    <rect x="56" y="74" width="50" height="68" rx="6" fill="#ff6b9a"/>
+    <rect class="look" x="2" y="2" width="104" height="140" rx="6" fill="#ff8a3d"/>
+    <g class="title"><rect x="14" y="54" width="80" height="26" rx="6" fill="#0b0b0f"/><text x="54" y="73" text-anchor="middle" font-size="15" font-weight="900" fill="#f2b134" font-family="system-ui, Segoe UI, sans-serif">PULL DAY</text></g>
+    <g class="sticker"><path d="M86 96 l5 11 12 1 -9 8 3 12 -11 -7 -11 7 3 -12 -9 -8 12 -1z" fill="#fff"/></g>
+  </g>
+  <text class="h" x="506" y="238">Make it yours</text>
+  <text class="s" x="506" y="260">Looks, text, stickers, sound.</text>
+
+  <!-- 4 Export -->
+  <rect class="card step s4" x="722" y="20" width="218" height="260" rx="18"/>
+  <circle class="badge b4" cx="750" cy="48" r="15" fill="#f2b134"/><text class="n" x="750" y="53" text-anchor="middle">4</text>
+  <g transform="translate(773 70)">
+    <rect x="0" y="0" width="116" height="80" rx="12" fill="#22222b"/>
+    <path d="M44 22 l32 18 -32 18z" fill="#f2b134"/>
+    <rect x="0" y="96" width="116" height="8" rx="4" fill="#2b2b35"/>
+    <rect class="bar" x="0" y="96" width="116" height="8" rx="4" fill="#f2b134"/>
+    <g class="mp4"><rect x="20" y="116" width="50" height="24" rx="7" fill="#3ecf8e"/><text x="45" y="133" text-anchor="middle" font-size="13" font-weight="800" fill="#0b0b0f" font-family="system-ui, Segoe UI, sans-serif">MP4</text></g>
+    <g class="share"><path d="M94 140 V120 M86 128 l8 -8 8 8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </g>
+  <text class="h" x="740" y="238">Export &amp; share</text>
+  <text class="s" x="740" y="260">Rendered on your phone.</text>
+</svg>

@@ -9,12 +9,18 @@
   Photos and videos in, one story video out. Made on your phone, rendered on your phone.
 </p>
 
+<p align="center">
+  <img src="docs/media/how-it-works.svg" alt="How a story gets made: 1, pick photos, videos and GIFs; 2, StoryLab lays them out in a grid, comic or manga page; 3, make it yours with looks, text, stickers and sound; 4, export the MP4 on your phone and share it" width="960">
+</p>
+
 <h3 align="center"><a href="https://storylab.terraseraph.net/">Open StoryLab on your phone</a></h3>
 
 <p align="center">
-  <a href="docs/media/walkthrough.mp4">Watch the walkthrough</a> &nbsp;·&nbsp;
-  <a href="docs/media/story-adelaide.mp4">A grid story it made</a> &nbsp;·&nbsp;
-  <a href="docs/media/story-comic.mp4">A comic page it made</a>
+  <a href="docs/media/steps.mp4">Watch a story being made</a> &nbsp;·&nbsp;
+  <a href="docs/media/story-pull-day.mp4">Pull day</a> &nbsp;·&nbsp;
+  <a href="docs/media/story-gym.mp4">Gym page</a> &nbsp;·&nbsp;
+  <a href="docs/media/story-adelaide.mp4">Weekend grid</a> &nbsp;·&nbsp;
+  <a href="docs/media/story-comic.mp4">Comic page</a>
 </p>
 
 <p align="center">
@@ -24,12 +30,22 @@
   <img src="https://img.shields.io/badge/uploads-none-555" alt="Nothing is uploaded">
 </p>
 
+### Making a story, step by step
+
 <p align="center">
-  <a href="docs/media/walkthrough.mp4"><img src="docs/media/walkthrough.gif" alt="StoryLab on a phone: adding four clips and a photo, the layout picker with the Comic frame style, switching to the Action and then the Manga layout, trying the Pop and Comic looks, typing a title, adding a GO! shout bubble, and exporting a video" width="250"></a>
+  <a href="docs/media/steps.mp4"><img src="docs/media/steps.gif" alt="Making a story in StoryLab, captioned step by step: 1, pick five gym clips; 2, the layout picker with the Comic frame style; 3, switch to the Comic and then the Manga page; 4, the Punch look; 5, type PULL DAY in Poster Outline with a Pop entrance; 6, a flame sticker and a #gains tag; 7, watch it play; 8, export and share" width="300"></a>
+</p>
+
+### Stories made with it
+
+<p align="center">
+  <a href="docs/media/story-pull-day.mp4"><img src="docs/media/story-pull-day.gif" alt="Pull day: five gym clips on a manga page with the Punch look, a PULL DAY title, a flame and a #gains tag" width="200"></a>
   &nbsp;
-  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A story StoryLab exported: a 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="250"></a>
+  <a href="docs/media/story-gym.mp4"><img src="docs/media/story-gym.gif" alt="A gym comic page made on a phone: a mirror selfie up top and four slanted workout panels below" width="200"></a>
   &nbsp;
-  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="A comic page StoryLab exported: four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="250"></a>
+  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="200"></a>
+  &nbsp;
+  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="Four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="200"></a>
 </p>
 
 > **Pick your clips, tap a layout, hit Export.** StoryLab finds a layout that fits what you picked, plays it straight
@@ -104,9 +120,13 @@ Phone video is 1080p to 4K, and a phone has only a handful of hardware video dec
 share with everything else. Nine full-size clips playing at once is far more than it can take, even if each one is
 shown the size of a stamp. StoryLab gets around that in layers:
 
+<p align="center"><img src="docs/media/decode-1-panel.svg" alt="Animated: a 4K frame of 8.3 megapixels shrinks into one panel of a 3 by 3 grid, decoded at about 0.13 megapixels; all nine panels then fill and share one 1.2 megapixel budget" width="900"></p>
+
 1. **Decode for the panel, not the file.** A clip is never drawn bigger than its panel, so it's never decoded bigger
    either (`decodeWidth` in `src/media.ts`). All the clips on screen share a pixel budget per frame (about 1.2 MP in
    the editor; *Preview quality* in More changes it), so the more clips there are, the smaller each one is decoded.
+<p align="center"><img src="docs/media/decode-2-live.svg" alt="Animated: nine panels; three play their originals live, the rest show catch-up frames; each panel's ring fills as its light copy is made, it switches to the copy, and the next waiting panel goes live" width="900"></p>
+
 2. **Light preview copies.** Straight after import, each big video gets a small copy made in the background: 360 px
    on its short side, low bitrate, a keyframe every second, and only as long as the *Longest story* setting (15 s by
    default) from its trim start (`src/proxies.ts`). Two are made at a time (one at a time while originals are playing
@@ -118,6 +138,8 @@ shown the size of a stamp. StoryLab gets around that in layers:
 4. **Catch-up frames for the rest.** Panels over the limit show a frame grabbed near the current play time, refreshed
    about twice a second, one clip at a time, aimed ahead by however long a grab takes. A progress ring in each waiting
    panel's corner shows how far along its copy is, and a note says *Preparing 8 videos · 3 playing live*.
+<p align="center"><img src="docs/media/decode-3-export.svg" alt="Animated: three clips flow to their export source: a 3×3 panel reuses its 360 px preview copy, a big hero panel reads its original, and four 540 px panels get export copies made at exactly that size" width="900"></p>
+
 5. **Smart export sources.** The export reuses a preview copy wherever it's as sharp as its panel needs at the export
    size (a 3×3 grid at 1080p needs 360 px, which is exactly the copy). Where it isn't: the original if only one or two
    clips need it, otherwise a copy made at exactly the panel's size and only as long as the story. The preview lets go
@@ -182,8 +204,9 @@ src/
 
 Automated in Edge (Chromium) on Windows at phone size: import, the layout picker, layouts and dividers, text, stickers,
 looks, the sound mix, layers, undo and drafts, and export. The screenshots and videos above come from those runs, using
-photos from a weekend in Adelaide (the clips are made from those photos with a slow pan or zoom). Nine clips export at
-1080p in about 2–5 s on a desktop. Real-phone testing is under way; if something stutters, please open an issue with
+photos from a weekend in Adelaide (those clips are made from the photos with a slow pan or zoom) and gym clips. Nine clips export at
+1080p in about 2–5 s on a desktop. The gym clips were filmed on a phone (the gym page was made on one).
+ Real-phone testing is under way; if something stutters, please open an issue with
 what your phone's *Test this phone* says.
 
 ## Develop
