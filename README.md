@@ -25,11 +25,11 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/walkthrough.mp4"><img src="docs/media/walkthrough.gif" alt="StoryLab on a phone: adding four clips and a photo, the layout picker with the Comic frame style, switching to the Action and then the Manga layout, trying the Pop and Comic looks, typing a title, adding a GO! shout bubble, and exporting a video" width="300"></a>
-  &nbsp;&nbsp;
-  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A story StoryLab exported: a 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="270"></a>
-  &nbsp;&nbsp;
-  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="A comic page StoryLab exported: four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="270"></a>
+  <a href="docs/media/walkthrough.mp4"><img src="docs/media/walkthrough.gif" alt="StoryLab on a phone: adding four clips and a photo, the layout picker with the Comic frame style, switching to the Action and then the Manga layout, trying the Pop and Comic looks, typing a title, adding a GO! shout bubble, and exporting a video" width="250"></a>
+  &nbsp;
+  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A story StoryLab exported: a 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="250"></a>
+  &nbsp;
+  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="A comic page StoryLab exported: four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="250"></a>
 </p>
 
 > **Pick your clips, tap a layout, hit Export.** StoryLab finds a layout that fits what you picked, plays it straight
