@@ -39,13 +39,13 @@
 ### Stories made with it
 
 <p align="center">
-  <a href="docs/media/story-pull-day.mp4"><img src="docs/media/story-pull-day.gif" alt="Pull day: five gym clips on a manga page with the Punch look, a PULL DAY title, a flame and a #gains tag" width="200"></a>
+  <a href="docs/media/story-pull-day.mp4"><img src="docs/media/story-pull-day.gif" alt="Pull day: five gym clips on a manga page with the Punch look, a PULL DAY title, a flame and a #gains tag" width="180"></a>
   &nbsp;
-  <a href="docs/media/story-gym.mp4"><img src="docs/media/story-gym.gif" alt="A gym comic page made on a phone: a mirror selfie up top and four slanted workout panels below" width="200"></a>
+  <a href="docs/media/story-gym.mp4"><img src="docs/media/story-gym.gif" alt="A gym comic page made on a phone: a mirror selfie up top and four slanted workout panels below" width="180"></a>
   &nbsp;
-  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="200"></a>
+  <a href="docs/media/story-adelaide.mp4"><img src="docs/media/story-adelaide.gif" alt="A 3×3 grid of travel and garden clips and photos with a pink neon title, a #weekend tag and a sparkle" width="180"></a>
   &nbsp;
-  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="Four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="200"></a>
+  <a href="docs/media/story-comic.mp4"><img src="docs/media/story-comic.gif" alt="Four slanted manga panels with the Comic look, a 'wheels up!' speech bubble and an ADELAIDE shout bubble" width="180"></a>
 </p>
 
 > **Pick your clips, tap a layout, hit Export.** StoryLab finds a layout that fits what you picked, plays it straight
