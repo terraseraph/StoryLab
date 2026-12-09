@@ -56,7 +56,10 @@ for style, teal for sound. Tools that open another level have a dot.
 | **Undo, drafts** | Undo and redo for every edit (each gesture is one step). The story autosaves on the device and survives a reload. |
 | **Updates** | The app checks for a new version on open, when you come back to it, and every 30 minutes. When one is ready it shows *New version ready · Reload*; your story is saved, so reloading picks up where you left off. |
 | **Photo or video** | A switch in the top bar. Auto makes a photo while everything is still and a video once anything moves or makes sound (a video, GIF, animated text or sticker, music, voiceover). In photo mode the story holds still and the time pill picks the frame the photo is taken from. |
-| **More** | Stats for nerds (frame time, fps, dropped frames, heap used / total / max, decoders and decoded pixels against the budget, preview copies, canvas, audio, storage, device), Preview quality (Saver / Balanced / Sharp decode budget) and how many preview copies are made at once (1–3). Remembered on the device. |
+| **More** | Stats for nerds (frame time, fps, dropped frames, heap used / total / max, decoders and decoded pixels against the budget, preview copies, canvas, audio, storage, device), Preview quality (Saver / Balanced / Sharp decode budget) how many preview copies are made at once (1–3), Longest story, and the Playback lab: originals playing live (Auto or
+0–6), back off when frames drop, catch-up frames per second, copy size and frame rate, decoder for copies (Auto,
+Hardware, Software), and *Test this phone* (how many 1080p videos it decodes at once, and which hardware/software
+decoders it has). Only settings you change are remembered on the device. |
 | **Export & share** | Video (MP4, H.264 at 30 fps, AAC sound) or a Photo (JPEG or PNG of any moment you pick), at 1080p or 720p, with progress and Cancel. Length sits on one line; quality, exact length, format and sources are under *Advanced*. Tap back (or *Keep editing*) and the export carries on: the Export button shows its % and then *Ready*. Then the share sheet (Instagram, TikTok, Messages…) where supported, and *Save video* everywhere. |
 
 Keyboard on desktop: Ctrl/⌘+Z and Shift+Ctrl/⌘+Z to undo and redo, Space to play, Esc to deselect, arrows to nudge
@@ -70,10 +73,14 @@ a layer, Enter to edit text, Delete to remove a layer. The mouse wheel zooms a p
   In a 3×3 grid on a 1080-wide story, each clip decodes at about 360 px wide, so nine 4K clips cost roughly the same as one.
   The preview goes further and decodes at the on-screen size. Decoders are re-chosen only when a tile needs at
   least 2× more or less detail, so pinching doesn't thrash them.
-- **Preview proxies.** After import, each big video gets a small copy (about 360 px on its short side, low bitrate,
-  a keyframe a second, the first minute of its trim) made in the background, two at a time by default (`src/proxies.ts`).
-  Previews play the copies; with three or more videos a panel shows its first frame until its copy is ready
-  (a spinner on the panel shows its progress).
+- **Preview proxies.** After import, each big video gets a small copy (360 px on its short side by default, low
+  bitrate, a keyframe a second, the Longest story length from its trim start) made in the background, two at a time
+  by default, one at a time while two or more originals play live (`src/proxies.ts`). Previews play the copies.
+- **Live originals and catch-up frames.** While a clip waits for its copy, the biggest panels play the original live,
+  up to a limit counted in 1080p videos (a 4K clip counts as 4; `src/live.ts`). Auto starts from *Test this phone*
+  (or the phone's memory: 8 GB → 3) and backs off one when frames drop, coming back after 10 s smooth. The other
+  waiting clips show frames grabbed near the play time, one clip at a time, aimed ahead by how long a grab takes.
+  A ring in each waiting panel's corner shows its copy's progress, and a note says "Preparing 4 videos · 3 playing live".
 - **Smart export sources.** For each clip the export uses the preview copy if it's at least as sharp as its panel
   needs at the export size (a 3×3 grid at 1080p needs 360 px: exactly the copy), the original if only one or two clips
   need more, and otherwise a copy made at the size the panel needs ("Preparing clips 2 of 4"). So many videos never

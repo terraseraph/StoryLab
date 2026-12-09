@@ -108,7 +108,7 @@ async function planSources(project: Project, W: number, H: number, mode: ExportS
     const fit = m.fit === 'contain' ? Math.min(rect[2] / tw, rect[3] / th) : Math.max(rect[2] / tw, rect[3] / th)
     const needShort = Math.min(m.width, m.height) * fit * m.zoom
     const proxy = proxyFor(m)
-    if (proxy && shortOf(proxy) >= needShort * 0.9) {
+    if (proxy && proxy.fps >= 25 && shortOf(proxy) >= needShort * 0.9) {
       sources.set(m.id, { track: proxy.video, shift: proxy.shift, width: proxy.width })
       continue
     }

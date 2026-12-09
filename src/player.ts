@@ -1,6 +1,7 @@
 // Live preview: draws the story into the on-screen canvas with the same renderer the export uses.
 import { loadMix, mixKey, scheduleMix, type MixBuffers } from './audio'
 import { Compositor } from './compositor'
+import { backedOff, liveLimit, onLive, reportPlayback } from './live'
 import { onProxies } from './proxies'
 import { ASPECTS, storyDuration, type Project } from './model'
 import { drawStory } from './render'
@@ -23,9 +24,27 @@ export class Player {
   /** `budget`: decoded pixels per frame across all clips (see Compositor.sync). */
   constructor(public budget = 1_200_000) {
     // A preview proxy finished: switch to it.
-    onProxies(() => {
+    const resync = () => {
       if (this.project && !this.suspended) this.setProject(this.project)
-    })
+    }
+    onProxies(resync)
+    // The live limit changed (back-off, or a slot freed in another preview).
+    onLive(resync)
+    // A catch-up frame landed: draw it even while paused.
+    this.comp.onUpdate = () => {
+      this.dirty = true
+    }
+  }
+
+  /** Per-second smoothness for the live limit's back-off. */
+  private check = { at: performance.now(), drawn: 0, dropped: 0, ms: 0 }
+  private reportSmoothness() {
+    const c = this.check
+    const now = performance.now()
+    if (now - c.at < 1000) return
+    const frames = c.drawn + c.dropped
+    if (this.playing && frames > 5) reportPlayback(c.drawn ? c.ms / c.drawn : 0, c.dropped / frames)
+    this.check = { at: now, drawn: 0, dropped: 0, ms: 0 }
   }
 
   /** Numbers for the stats overlay; resets the per-second counters. */
@@ -43,6 +62,8 @@ export class Player {
       sources: this.sources.length,
       budget: this.budget,
       suspended: this.suspended,
+      liveLimit: liveLimit(),
+      backedOff: backedOff(),
       ...this.comp.stats(),
     }
     this.drawn = 0
@@ -224,8 +245,12 @@ export class Player {
       this.dirty = true
     }
     if (!this.dirty) return
+    this.reportSmoothness()
     if (this.busy) {
-      if (this.playing) this.dropped++
+      if (this.playing) {
+        this.dropped++
+        this.check.dropped++
+      }
       return
     }
     this.dirty = false
@@ -245,7 +270,10 @@ export class Player {
         ctx.setTransform(k, 0, 0, k, 0, 0)
         // Paused at the start, show text and stickers fully in rather than at the first frame of their entrance.
         drawStory(ctx, p, W, H, frames, this.playing || t > 0.01 ? t : 30)
-        this.frameMs.push(performance.now() - began)
+        const ms = performance.now() - began
+        this.check.drawn++
+        this.check.ms += ms
+        this.frameMs.push(ms)
         if (this.frameMs.length > 90) this.frameMs.shift()
         this.drawn++
       })

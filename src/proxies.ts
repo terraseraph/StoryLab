@@ -6,9 +6,11 @@
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output, type InputVideoTrack } from 'mediabunny'
 import { resource } from './media'
 import type { MediaItem } from './model'
-import { getSettings, subscribeSettings } from './settings'
+import { liveUse, onLive } from './live'
+import { getSettings, HW, subscribeSettings } from './settings'
 
-const SHORT_SIDE = 360
+/** Preview copies' short side (setting, 360 by default). */
+const shortSide = () => getSettings().copySize
 /** A proxy covers this much of the clip from its trim start (at its speed): the longest a story can be, plus a little. */
 const span = () => getSettings().storyMax + 2
 
@@ -18,6 +20,8 @@ export interface Proxy {
   /** The proxy's frame size (it decodes no bigger than this). */
   width: number
   height: number
+  /** Its frame rate (the export only reuses 25 fps and up). */
+  fps: number
   /** The part of the original it covers, in the original's time. */
   start: number
   end: number
@@ -45,7 +49,8 @@ export function holdPreviewCopies() {
   }
 }
 function pump() {
-  const max = getSettings().parallel
+  // With two or more originals playing live, copies are made one at a time so the two don't fight for decoders.
+  const max = liveUse().units >= 2 ? 1 : getSettings().parallel
   while (running < max) {
     const i = held ? waiting.findIndex((w) => w.forExport) : 0
     if (i < 0 || !waiting.length) return
@@ -57,6 +62,7 @@ function pump() {
     })
   }
 }
+onLive(pump)
 subscribeSettings(() => {
   pump()
   // A longer story length may need longer copies: let previews re-check.
@@ -107,7 +113,7 @@ export const proxyVersion = () => version
 export function ensureProxy(m: MediaItem) {
   if (m.kind !== 'video' || !resource(m.id)?.video) return
   // Small clips don't need one.
-  if (Math.min(m.width, m.height) <= SHORT_SIDE * 1.4) return
+  if (Math.min(m.width, m.height) <= shortSide() * 1.4) return
   const s = states.get(m.id)
   if (s && s.status !== 'failed' && (s.status !== 'ready' || proxyFor(m))) return
   if (s?.status === 'failed') return
@@ -120,7 +126,7 @@ export function ensureProxy(m: MediaItem) {
 }
 
 /** Make a copy of [start, end] of a clip with the given short side. Runs now (callers queue it). */
-async function makeCopy(m: MediaItem, start: number, end: number, short: number, onProgress: (p: number) => void): Promise<Proxy> {
+async function makeCopy(m: MediaItem, start: number, end: number, short: number, onProgress: (p: number) => void, fps = 30, hw: keyof typeof HW = 'auto'): Promise<Proxy> {
   const res = resource(m.id)
   if (!res) throw new Error('media gone')
   // Its own input on the original file, so the conversion never competes with other reads.
@@ -130,12 +136,12 @@ async function makeCopy(m: MediaItem, start: number, end: number, short: number,
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
     const landscape = m.width >= m.height
     // About 5 bits per pixel-second of the copy's frame area: light for 360p, solid for 720p+.
-    const bitrate = Math.round(Math.max(700_000, Math.min(12_000_000, ((short * short * 16) / 9) * 30 * 0.12)))
+    const bitrate = Math.round(Math.max(fps < 30 ? 400_000 : 700_000, Math.min(12_000_000, ((short * short * 16) / 9) * fps * 0.12)))
     const conv = await Conversion.init({
       input,
       output,
       trim: { start, end },
-      video: { ...(landscape ? { height: short } : { width: short }), codec: 'avc', bitrate, keyFrameInterval: 1, frameRate: 30 },
+      video: { ...(landscape ? { height: short } : { width: short }), codec: 'avc', bitrate, keyFrameInterval: 1, frameRate: fps, hardwareAcceleration: HW[hw] },
       audio: { discard: true },
     })
     if (!conv.isValid) throw new Error('copy conversion not possible')
@@ -153,7 +159,7 @@ async function makeCopy(m: MediaItem, start: number, end: number, short: number,
     // Line the copy's clock up with the original: its first frame is the original's first frame at or after `start`.
     const first = await video.getFirstTimestamp()
     const shift = first < start - 0.5 ? start - first : 0
-    return { input: pin, video, width: video.displayWidth, height: video.displayHeight, start, end, shift }
+    return { input: pin, video, width: video.displayWidth, height: video.displayHeight, fps, start, end, shift }
   } finally {
     input.dispose()
   }
@@ -167,10 +173,19 @@ async function build(m: MediaItem, start: number, end: number) {
   states.set(m.id, { status: 'building', progress: 0 })
   emit()
   try {
-    const proxy = await makeCopy(m, start, end, SHORT_SIDE, (progress) => {
-      states.set(m.id, { status: 'building', progress })
-      emit()
-    })
+    const s = getSettings()
+    const proxy = await makeCopy(
+      m,
+      start,
+      end,
+      s.copySize,
+      (progress) => {
+        states.set(m.id, { status: 'building', progress })
+        emit()
+      },
+      s.copyFps,
+      s.decoder,
+    )
     const old = states.get(m.id)
     if (old?.status === 'ready') old.proxy.input.dispose()
     states.set(m.id, { status: 'ready', proxy })

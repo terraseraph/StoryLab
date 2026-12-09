@@ -1,11 +1,12 @@
+import { CanvasSink, type InputVideoTrack } from 'mediabunny'
+import { liveCost, liveLimit, liveUse, setLiveUse } from './live'
 import { isIdentity, LookRenderer } from './looks'
-import { animFrame, decodeWidth, resource, VideoStream } from './media'
-import { ensureProxy, proxyFor, proxyState } from './proxies'
-import type { InputVideoTrack } from 'mediabunny'
+import { animFrame, clipTime, decodeWidth, resource, VideoStream } from './media'
 import { floatingIds, NO_LOOK, type Look, type MediaItem, type Project } from './model'
+import { ensureProxy, proxyFor, proxyState } from './proxies'
 import { mediaBox, slotRects, type Frame } from './render'
+import { getSettings, HW } from './settings'
 
-/** Panels follow the story look unless they have their own; floating stickers only use their own. */
 /** A track to decode a clip from instead of its original (an export copy or a preview copy). */
 export interface Source {
   track: InputVideoTrack
@@ -33,18 +34,37 @@ export function visibleClips(p: Project, W: number, H: number): [MediaItem, numb
   return clips
 }
 
+/** Panels follow the story look unless they have their own; floating media only use their own. */
 export const lookFor = (p: Project, m: MediaItem): Look => m.look ?? (floatingIds(p).includes(m.id) ? NO_LOOK : p.look)
+
+/** A clip waiting for its copy: shown as frames grabbed one at a time near the play time. */
+interface Grab {
+  item: MediaItem
+  width: number
+  sink: CanvasSink | null
+  frame: HTMLCanvasElement | OffscreenCanvas | null
+  /** Clip time of `frame` (-1: none yet), and when it was last grabbed (wall ms). */
+  at: number
+  when: number
+}
 
 /**
  * Keeps one downscaled decoder per visible clip and hands out the frames for a moment in the story, with each
- * panel's look applied.
+ * panel's look applied. In previews, a clip whose copy isn't ready yet plays its original live if there's room under
+ * the live limit (live.ts); otherwise it shows catch-up frames grabbed near the play time, one clip at a time.
  */
 export class Compositor {
   private streams = new Map<string, VideoStream>()
   private looks: LookRenderer | null = null
   private graded = new Map<string, { canvas: HTMLCanvasElement; key: string }>()
-  /** Clips shown as their first frame while their preview proxy is made. */
-  private stills = new Set<string>()
+  private grabs = new Map<string, Grab>()
+  private grabbing = false
+  /** How long grabs take, so each one aims that far ahead of the play time. */
+  private grabMs = 150
+  private gen = 0
+  private liveCount = 0
+  /** Called when a catch-up frame lands (so a paused preview redraws). */
+  onUpdate: (() => void) | null = null
 
   /**
    * `scale` is output pixels → decode pixels (preview passes its on-screen scale, export passes 1).
@@ -53,6 +73,7 @@ export class Compositor {
    */
   sync(p: Project, W: number, H: number, scale: number, budget = Infinity, sources?: Map<string, Source>) {
     const keep = new Set<string>()
+    const keepGrabs = new Set<string>()
     const clips = visibleClips(p, W, H)
     // Shrink everyone evenly until the total fits the budget.
     const videos = clips.filter(([m]) => m.kind === 'video' && resource(m.id)?.video)
@@ -62,33 +83,7 @@ export class Compositor {
     }, 0)
     const fit = pixels > budget ? Math.sqrt(budget / pixels) : 1
     const preview = budget !== Infinity
-    // With several videos, a big original isn't decoded for the preview at all until its proxy is ready: the panel
-    // shows its first frame meanwhile. One or two decode fine and swap to the proxy when it lands.
-    const crowded = videos.length >= 3
-    this.stills.clear()
-    const want = (m: MediaItem, rect: number[]) => {
-      const res = resource(m.id)
-      if (m.kind !== 'video' || !res?.video) return
-      let track = res.video
-      let w = decodeWidth(m, rect, scale * fit)
-      let shift = 0
-      const given = sources?.get(m.id)
-      if (given) {
-        track = given.track
-        w = Math.min(w, given.width)
-        shift = given.shift
-      } else if (preview) {
-        ensureProxy(m)
-        const proxy = proxyFor(m)
-        if (proxy) {
-          track = proxy.video
-          w = Math.min(w, proxy.width)
-          shift = proxy.shift
-        } else if (crowded && proxyState(m.id) && proxyState(m.id) !== 'failed') {
-          this.stills.add(m.id)
-          return
-        }
-      }
+    const stream = (m: MediaItem, track: InputVideoTrack, w: number, shift: number) => {
       keep.add(m.id)
       const have = this.streams.get(m.id)
       // Keep a decoder that reads the same track and is big enough but not wastefully big, so pinching doesn't
@@ -100,15 +95,102 @@ export class Compositor {
       have?.dispose()
       this.streams.set(m.id, new VideoStream(track, m, w, shift))
     }
-    for (const [m, r] of clips) want(m, r)
+    const waiting: { m: MediaItem; area: number; w: number }[] = []
+    for (const [m, rect] of clips) {
+      const res = resource(m.id)
+      if (m.kind !== 'video' || !res?.video) continue
+      const w = decodeWidth(m, rect, scale * fit)
+      const given = sources?.get(m.id)
+      if (given) {
+        stream(m, given.track, Math.min(w, given.width), given.shift)
+        continue
+      }
+      if (preview) {
+        ensureProxy(m)
+        const proxy = proxyFor(m)
+        if (proxy) {
+          stream(m, proxy.video, Math.min(w, proxy.width), proxy.shift)
+          continue
+        }
+        const st = proxyState(m.id)
+        if (st === 'queued' || st === 'building') {
+          waiting.push({ m, area: rect[2] * rect[3], w })
+          continue
+        }
+      }
+      // Small clips (no copy needed), clips whose copy failed, and exports read the original.
+      stream(m, res.video, w, 0)
+    }
+    // Originals still waiting for a copy: the biggest panels play live while there's room, the rest catch up.
+    // Clips already live stay live first, so the choice doesn't flip back and forth.
+    let units = 0
+    let live = 0
+    const limit = liveLimit() - liveUse(this).units
+    const wasLive = (id: string) => this.streams.get(id)?.track === resource(id)?.video
+    waiting.sort((a, b) => Number(wasLive(b.m.id)) - Number(wasLive(a.m.id)) || b.area - a.area)
+    for (const { m, w } of waiting) {
+      const cost = liveCost(m)
+      if (units + cost <= limit || (units === 0 && limit >= 1)) {
+        units += cost
+        live++
+        stream(m, resource(m.id)!.video!, w, 0)
+        continue
+      }
+      keepGrabs.add(m.id)
+      const g = this.grabs.get(m.id)
+      if (g && g.width >= w && g.width <= w * 2) g.item = m
+      else this.grabs.set(m.id, { item: m, width: w, sink: null, frame: g?.frame ?? null, at: g?.at ?? -1, when: 0 })
+    }
+    this.liveCount = live
+    setLiveUse(this, units, live)
     for (const [id, s] of this.streams) {
       if (!keep.has(id)) {
         s.dispose()
         this.streams.delete(id)
       }
     }
+    for (const id of this.grabs.keys()) if (!keepGrabs.has(id)) this.grabs.delete(id)
     const shown = new Set([...p.order, ...floatingIds(p)])
     for (const id of this.graded.keys()) if (!shown.has(id)) this.graded.delete(id)
+  }
+
+  /** Grab one catch-up frame: the waiting clip furthest behind, aimed where the play time will be when it lands. */
+  private grab(t: number) {
+    const s = getSettings()
+    if (this.grabbing || !s.catchUp || !this.grabs.size) return
+    const now = performance.now()
+    let pick: { id: string; g: Grab; want: number } | null = null
+    let behind = 1 / 30
+    for (const [id, g] of this.grabs) {
+      if (g.when && now - g.when < 1000 / s.catchUp) continue
+      const want = clipTime(g.item, t + this.grabMs / 1000)
+      const off = g.at < 0 ? Infinity : Math.abs(want - g.at)
+      if (off > behind) {
+        behind = off
+        pick = { id, g, want }
+      }
+    }
+    const res = pick && resource(pick.id)
+    if (!pick || !res?.video) return
+    const { id, g, want } = pick
+    const gen = this.gen
+    this.grabbing = true
+    g.sink ??= new CanvasSink(res.video, { width: g.width, decoderOptions: { hardwareAcceleration: HW[s.decoder] } })
+    g.sink
+      .getCanvas(want)
+      .then((c) => {
+        if (gen !== this.gen || this.grabs.get(id) !== g || !c) return
+        g.frame = c.canvas
+        g.at = want
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        g.when = performance.now()
+        if (gen !== this.gen) return
+        this.grabMs = this.grabMs * 0.7 + (g.when - now) * 0.3
+        this.grabbing = false
+        this.onUpdate?.()
+      })
   }
 
   private grade(id: string, f: Frame, look: Look, still: boolean): Frame {
@@ -127,11 +209,11 @@ export class Compositor {
     return { source: g.canvas, width: f.width, height: f.height }
   }
 
-  /** Decoders running and their total decoded pixels per frame (stats overlay). */
+  /** Decoders running, their decoded pixels per frame, originals live and clips catching up (stats overlay). */
   stats() {
     let pixels = 0
     for (const s of this.streams.values()) pixels += s.width * s.height
-    return { decoders: this.streams.size, pixels, stills: this.stills.size }
+    return { decoders: this.streams.size, pixels, live: this.liveCount, catchUp: this.grabs.size, grabMs: this.grabMs }
   }
 
   async frames(p: Project, t: number): Promise<Map<string, Frame>> {
@@ -146,10 +228,12 @@ export class Compositor {
           return
         }
         const res = resource(id)
-        const bmp = res?.anim ? animFrame(res.anim, t) : this.stills.has(id) ? res?.thumb : res?.bitmap
+        const g = this.grabs.get(id)
+        const bmp = res?.anim ? animFrame(res.anim, t) : g ? (g.frame ?? res?.thumb) : res?.bitmap
         if (bmp) raw.set(id, { source: bmp, width: bmp.width, height: bmp.height })
       }),
     )
+    this.grab(t)
     // Grade sequentially: one WebGL canvas is shared by every panel.
     const out = new Map<string, Frame>()
     for (const [id, f] of raw) {
@@ -163,5 +247,10 @@ export class Compositor {
     for (const s of this.streams.values()) s.dispose()
     this.streams.clear()
     this.graded.clear()
+    this.grabs.clear()
+    this.grabbing = false
+    this.gen++
+    this.liveCount = 0
+    setLiveUse(this, 0, 0)
   }
 }

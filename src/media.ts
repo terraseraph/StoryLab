@@ -200,6 +200,14 @@ export function decodeWidth(m: MediaItem, rect: number[], scale: number) {
   return Math.max(2, Math.round(Math.min(step, m.width) / 2) * 2)
 }
 
+/** A clip's own time at story time `t` (trim, speed, loop or hold). */
+export function clipTime(m: MediaItem, t: number) {
+  const len = Math.max(0.05, m.trimEnd - m.trimStart)
+  const mt = t * (m.speed || 1)
+  const local = m.end === 'loop' ? mt % len : Math.min(mt, len - 0.001)
+  return m.trimStart + local
+}
+
 /**
  * Sequential decoded frames of one trimmed clip, downscaled. `frameAt(t)` takes story time; seeking backwards or
  * far ahead restarts the decoder, playing forward just steps it.
@@ -235,11 +243,7 @@ export class VideoStream {
   }
 
   localTime(t: number) {
-    const m = this.item
-    const len = Math.max(0.05, m.trimEnd - m.trimStart)
-    const mt = t * (m.speed || 1)
-    const local = m.end === 'loop' ? mt % len : Math.min(mt, len - 0.001)
-    return m.trimStart + local
+    return clipTime(this.item, t)
   }
 
   /** Serialised so preview and scrubbing never interleave on one decoder. */

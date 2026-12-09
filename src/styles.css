@@ -660,3 +660,9 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .pill-btn.job { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .pill-btn.job.err { background: #ff6b6b; }
 .pill-btn.job svg { width: 16px; height: 16px; }
+
+/* ---------- v0.10: live originals + catch-up ---------- */
+.proxy-spin span { font-size: 9.5px; }
+.prep-note { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; z-index: 5; padding: 5px 11px; border-radius: 99px; background: rgba(12, 12, 16, 0.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: 12px; font-weight: 650; white-space: nowrap; pointer-events: none; }
+.prep-note span { color: var(--muted); font-weight: 550; }
+.lab-title { margin-top: 18px; color: var(--accent); }
